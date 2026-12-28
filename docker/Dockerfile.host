@@ -1,0 +1,27 @@
+# Ubuntu 22.04 host build for x86-64 Maschine+ VST3 bundles.
+# GCC 10 keeps the libstdc++ symbol ceiling at GLIBCXX_3.4.29, which the unit has.
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV CC=gcc-10
+ENV CXX=g++-10
+
+ARG VST3SDK_TAG=v3.8.1_build_84
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates git gcc-10 g++-10 libc6-dev binutils file \
+      ninja-build python3 python3-pip \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --no-cache-dir cmake==3.31.6
+
+RUN git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$VST3SDK_TAG" \
+      https://github.com/steinbergmedia/vst3sdk.git /opt/vst3sdk \
+ && git -C /opt/vst3sdk submodule --quiet update --init --depth 1 base cmake pluginterfaces public.sdk
+
+COPY build-vsts.sh /usr/local/bin/build-vsts
+RUN chmod +x /usr/local/bin/build-vsts
+
+WORKDIR /src
+ENTRYPOINT ["/usr/local/bin/build-vsts"]
