@@ -4,6 +4,8 @@
 // Tests of the common code. No test framework: each CHECK that fails prints its line, and the
 // exit status is the number of failures.
 
+#include "LowEndEngine.h"
+
 #include "dsp/Allpass.h"
 #include "dsp/DelayLine.h"
 #include "dsp/Envelope.h"
@@ -319,6 +321,40 @@ void testSlowRandom()
     CHECK(step < 1e-3f);
 }
 
+void testLowEndRetrigger()
+{
+    lowend::Engine engine;
+    lowend::Settings settings;
+    settings.attackSeconds = 0.001f;
+    settings.decaySeconds = 0.02f;
+    settings.sustain = 1.f;
+    settings.releaseSeconds = 3.f;
+    settings.glideSeconds = 0.f;
+    engine.prepare(48000.0);
+    engine.setSettings(settings);
+
+    float left[6000], right[6000];
+    engine.noteOn(36, -1, 1.f);
+    engine.render(left, right, 6000);
+    engine.noteOff(36, -1);
+    engine.render(left, right, 6000);
+    float tail = 0;
+    for (int i = 5900; i < 6000; ++i)
+        tail = std::max(tail, std::fabs(left[i]));
+    CHECK(tail > 0.1f);
+
+    // Cut itself: a new note replaces the previous one from silence. The envelope, the ladder
+    // filter that sits after the VCA, and the oscillators all start over, so the release tail
+    // of the last note cannot ring into this one.
+    engine.noteOn(36, -1, 1.f);
+    engine.render(left, right, 2000);
+    CHECK(std::fabs(left[0]) < 1e-3f);
+    float peak = 0;
+    for (int i = 0; i < 2000; ++i)
+        peak = std::max(peak, std::fabs(left[i]));
+    CHECK(peak > 0.1f);
+}
+
 } // namespace
 
 int main()
@@ -333,6 +369,7 @@ int main()
     testAllpass();
     testEnvelopeFollower();
     testSlowRandom();
+    testLowEndRetrigger();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;
 }

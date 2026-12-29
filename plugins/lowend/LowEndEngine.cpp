@@ -101,24 +101,24 @@ void Engine::startNote(int pitch, float velocity)
     pitch_ = pitch;
     velocity_ = std::clamp(velocity, 0.f, 1.f);
     targetHz_ = lab::dsp::noteToHz(static_cast<float>(pitch));
-    if (!active_) {
+    if (!active_ || settings_.glideSeconds <= 0.0001f)
         currentHz_ = targetHz_;
-        subPhase_ = 0.f;
-        sub2Phase_ = 0.f;
-        mainPhase_ = 0.f;
-        env_.reset();
-        sawA_.reset(0.f);
-        sawB_.reset(0.f);
-        sawHigh_.reset(0.f);
-    } else if (settings_.glideSeconds <= 0.0001f) {
-        currentHz_ = targetHz_;
-    }
+
+    // LowEnd is one voice and a new note replaces the previous one, like a sampler's "cut itself".
+    // Resetting the amplitude envelope alone leaves the previous note ringing in the ladder
+    // filter, which sits after the VCA, and the oscillators running from their old phase. Every
+    // piece of voice state starts over so nothing from the last note bleeds into this one.
+    subPhase_ = 0.f;
+    sub2Phase_ = 0.f;
+    mainPhase_ = 0.f;
+    sawA_.reset(0.f);
+    sawB_.reset(0.f);
+    sawHigh_.reset(0.f);
+    filter_.reset();
     pitchEnv_ = 1.f;
     pitchEgEnv_ = 1.f;
     filterEnv_ = 1.f;
     clickEnv_ = 1.f;
-    // LowEnd is one voice. A new note must cut the previous note's amplitude release,
-    // not retrigger its attack from whatever release level was still sounding.
     env_.reset();
     env_.gateOn();
     active_ = true;
@@ -146,6 +146,7 @@ void Engine::noteOn(int pitch, int noteId, float velocity)
         framesToControl_ = 0;
         updateControl(true);
     }
+    removeHeld(pitch);
     if (heldCount_ < 8)
         heldNotes_[heldCount_++] = pitch;
     startNote(pitch, velocity);
