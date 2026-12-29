@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Draw the slot-stack and browser icons for the six custom VSTs.
+"""Draw the slot-stack icons and the narrow motif curve strips for the six custom VSTs.
 
-The PANEL page's FACE is built from native Maschine widgets in PanelPage.lua and PanelPage.txt, so it uses no
-faceplate or knob bitmaps. The slot-stack icons under icons/ are still PNGs, cut from the 960 x 237 faceplate
-with four knobs per display at x = 60, 180, 300, 420, knob centre y = 124.
+The PANEL page's FACE is built from native Maschine widgets in PanelPage.lua and PanelPage.txt. The Maschine
+widget set has no path or line primitive, so the anti-aliased curve for the header motif is the one small image:
+a transparent 336 x 32 strip under pictures/. The slot-stack and browser icons under icons/ are also PNGs, cut
+from the 960 x 237 faceplate with four knobs per display at x = 60, 180, 300, 420, knob centre y = 124.
 """
 
 from __future__ import annotations
@@ -583,6 +584,48 @@ DIRS = {
 }
 
 
+MOTIF_W = 336
+MOTIF_H = 32
+MOTIF_SCALE = 4
+
+# 32 control points of each header motif; values are 0 (bottom) to 1 (top). Cosine-interpolated into a curve.
+MOTIF_PATTERNS = {
+    "afterglow": [0, 0, .25, .25, .5, .5, .75, .75, .75, .5, .5, .25, .25, 0, 0, .25,
+                  .25, .5, .5, .75, .75, .5, .5, .25, .25, 0, 0, .25, .25, .5, .5, .25],
+    "soulchords": [1, 1, 0, 0, .5, .5, .5, .5, 1, 1, .5, .5, 0, 0, .5, .5,
+                   1, 1, .5, .5, 0, 0, .5, .5, 1, 1, 0, 0, .5, .5, 1, 1],
+    "darkpluck": [1, 1, .85, .85, .7, .7, .55, .55, .42, .42, .3, .3, .2, .2, .12, .12,
+                  .07, .07, .03, .03, .01, .01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "lowend": [0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1,
+               1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0],
+    "pump": [1, 1, .85, .65, .45, .3, .2, .15, .1, .1, .15, .25, .4, .55, .75, .9,
+             1, 1, .85, .65, .45, .3, .2, .15, .1, .1, .15, .25, .4, .55, .75, .9],
+    "rumble": [1, .9, .8, .7, .6, .5, .42, .35, .28, .22, .17, .13, .1, .07, .05, .03,
+               .02, .01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+}
+
+
+def render_motif(accent: str, pattern: list[float]) -> Image.Image:
+    """A 336 x 32 transparent strip with an anti-aliased, cosine-interpolated curve."""
+    scale = MOTIF_SCALE
+    strip = Image.new("RGBA", (MOTIF_W * scale, MOTIF_H * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(strip)
+    points = []
+    count = len(pattern)
+    for x in range(MOTIF_W + 1):
+        u = x / MOTIF_W * (count - 1)
+        low = min(int(u), count - 1)
+        frac = u - low
+        a = pattern[low]
+        b = pattern[min(low + 1, count - 1)]
+        smooth = 0.5 - 0.5 * math.cos(math.pi * frac)
+        level = a + (b - a) * smooth
+        y = 2 + (1 - level) * (MOTIF_H - 4)
+        points.append((x * scale, y * scale))
+    draw.line(points, fill=rgba(accent, 255), width=2 * scale, joint="curve")
+    return strip.resize((MOTIF_W, MOTIF_H), Image.Resampling.LANCZOS)
+
+
 def make_icons(key: str, full: Image.Image, spec) -> None:
     """Slot-stack and browser icons, the sizes the Maschine overlay uses."""
     icon_dir = HERE / "icons" / DIRS[key]
@@ -605,9 +648,11 @@ def render_knob_strip(accent: str, body: str) -> Image.Image:
 
 
 def main():
+    OUT.mkdir(parents=True, exist_ok=True)
     for key, spec in SPECS.items():
         full = make_base(spec)
         make_icons(key, full, spec)
+        render_motif(spec["accent"], MOTIF_PATTERNS[key]).save(OUT / f"{key}-motif.png")
         print("wrote", key, flush=True)
 
 

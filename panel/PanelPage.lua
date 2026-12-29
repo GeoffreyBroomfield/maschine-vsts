@@ -83,14 +83,9 @@ local METER_W = 8
 local METER_COUNT = 36
 local METER_SPAN = RULE_W - METER_W
 local MOTIF_X = 0
+local MOTIF_Y = 49
 local MOTIF_WIDTH = 336
-local MOTIF_SEGMENTS = 168       -- 2 px per segment; the cosine-interpolated curve is smooth at 1:1
-local MOTIF_SEGMENT_W = MOTIF_WIDTH / MOTIF_SEGMENTS
-local MOTIF_TOP_Y = 51
-local MOTIF_BOTTOM_Y = 78
-local MOTIF_AMP = MOTIF_BOTTOM_Y - MOTIF_TOP_Y
-local MOTIF_LINE = 2
-local MOTIF_V_MAX = 14          -- tallest vertical connector style class
+local MOTIF_HEIGHT = 32
 
 -- How fast a level bar falls, in normalised units per timer tick
 local LEVEL_FALL = 0.05
@@ -108,22 +103,6 @@ local SUBTITLES = {
     lowend = "BASS ENGINE",
     pump = "TEMPO DUCKING",
     rumble = "FDN REVERB",
-}
-
--- 32 control points of the header motif; values are 0 (bottom) to 1 (top). The curve is cosine-interpolated between them.
-local MOTIF_PATTERNS = {
-    afterglow = { 0, 0, .25, .25, .5, .5, .75, .75, .75, .5, .5, .25, .25, 0, 0, .25,
-                  .25, .5, .5, .75, .75, .5, .5, .25, .25, 0, 0, .25, .25, .5, .5, .25 },
-    soulchords = { 1, 1, 0, 0, .5, .5, .5, .5, 1, 1, .5, .5, 0, 0, .5, .5,
-                   1, 1, .5, .5, 0, 0, .5, .5, 1, 1, 0, 0, .5, .5, 1, 1 },
-    darkpluck = { 1, 1, .85, .85, .7, .7, .55, .55, .42, .42, .3, .3, .2, .2, .12, .12,
-                  .07, .07, .03, .03, .01, .01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-    lowend = { 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1,
-               1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0 },
-    pump = { 1, 1, .85, .65, .45, .3, .2, .15, .1, .1, .15, .25, .4, .55, .75, .9,
-             1, 1, .85, .65, .45, .3, .2, .15, .1, .1, .15, .25, .4, .55, .75, .9 },
-    rumble = { 1, .9, .8, .7, .6, .5, .42, .35, .28, .22, .17, .13, .1, .07, .05, .03,
-               .02, .01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 }
 
 local Table = nil               -- the widget that carries the panel-<key> properties
@@ -187,9 +166,6 @@ function PanelPage:__init(Controller)
     self.FaceAccentText = {}    -- labels that take the plug-in's accent colour as text
     self.Gauges = {}            -- per column: frame, segments, marker, zero line and the value shown
     self.Meters = {}            -- per channel: 36 meter blocks and the number lit
-    self.MotifHoriz = {}        -- horizontal motif segments
-    self.MotifVert = {}         -- vertical connectors between motif segments
-    self.MotifY = {}            -- the y of each motif sample
     self.Levels = { 0, 0 }      -- the level meter, left and right channel
     self.Peaks = { 0, 0 }       -- the peak bars of VU mode
     self.BarValues = {}         -- per progress bar, the value it shows now
@@ -340,20 +316,8 @@ function PanelPage:setupFace()
         self.Meters[Channel] = Meter
     end
 
-    for Index = 0, MOTIF_SEGMENTS - 1 do
-        local X = MOTIF_X + Index * MOTIF_SEGMENT_W
-        local Widget = self:addFaceLabel(Right, "PanelMotifH"..Index, "PanelMotifH",
-            X, MOTIF_BOTTOM_Y, MOTIF_SEGMENT_W, MOTIF_LINE)
-        self:addFaceAccent(Widget)
-        self.MotifHoriz[#self.MotifHoriz + 1] = { Index = Index, X = X, Widget = Widget }
-    end
-    for Index = 1, MOTIF_SEGMENTS - 1 do
-        local X = MOTIF_X + Index * MOTIF_SEGMENT_W
-        local Widget = self:addFaceLabel(Right, "PanelMotifV"..Index, "PanelMotifV2",
-            X, MOTIF_BOTTOM_Y, MOTIF_LINE, MOTIF_LINE)
-        self:addFaceAccent(Widget)
-        self.MotifVert[#self.MotifVert + 1] = { Index = Index, X = X, Height = 2, Widget = Widget }
-    end
+    self:addFaceAccent(self:addFaceLabel(Right, "PanelMotifCurve", "PanelMotifCurve",
+        MOTIF_X, MOTIF_Y, MOTIF_WIDTH, MOTIF_HEIGHT))
 
 end
 
@@ -439,7 +403,6 @@ function PanelPage:setPanel(Key)
 
     self.FaceName:setText(Key and string.upper(Key) or "")
     self.FaceSubtitle:setText(Key and (SUBTITLES[Key] or "") or "")
-    self:guarded(function() self:updateMotif() end)
 
 end
 
@@ -474,10 +437,6 @@ function PanelPage:applyMode()
     self.LiveRight:setVisible(VU)
     self.PeakLeft:setVisible(VU)
     self.PeakRight:setVisible(VU)
-
-    if Face then
-        self:updateMotif()
-    end
 
     local ModeButton = self.Screen.ScreenButton[BUTTON_INDEX_MODE]
     ModeButton:style(Mode, "HeadButton")
@@ -651,46 +610,6 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- Positions the static header motif; control points are cosine-interpolated into a smooth curve
-function PanelPage:updateMotif()
-
-    if self.Mode ~= "FACE" or not self.Panel then
-        return
-    end
-
-    local Pattern = MOTIF_PATTERNS[self.Panel]
-    if not Pattern then
-        return
-    end
-
-    local Count = #Pattern
-    for Index = 0, MOTIF_SEGMENTS - 1 do
-        local U = (Index + 0.5) / MOTIF_SEGMENTS * (Count - 1)
-        local Low = math.floor(U)
-        local Frac = U - Low
-        local A = Pattern[Low + 1]
-        local B = Pattern[math.min(Low + 2, Count)]
-        local Smooth = 0.5 - 0.5 * math.cos(math.pi * Frac)
-        local Level = A + (B - A) * Smooth
-        self.MotifY[Index] = math.floor(MOTIF_BOTTOM_Y - Level * MOTIF_AMP + 0.5)
-    end
-
-    for _, Item in ipairs(self.MotifHoriz) do
-        Item.Widget:setPos(Item.X, self.MotifY[Item.Index])
-    end
-
-    for _, Item in ipairs(self.MotifVert) do
-        local Y1 = self.MotifY[Item.Index - 1]
-        local Y2 = self.MotifY[Item.Index]
-        local Height = math.min(MOTIF_V_MAX, math.max(MOTIF_LINE, math.abs(Y2 - Y1) + MOTIF_LINE))
-        if Item.Height ~= Height then
-            Item.Height = Height
-            Item.Widget:style("", "PanelMotifV"..Height)
-        end
-        Item.Widget:setPos(Item.X, math.min(Y1, Y2))
-    end
-
-end
 
 ------------------------------------------------------------------------------------------------------------------------
 

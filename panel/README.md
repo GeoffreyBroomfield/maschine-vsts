@@ -21,21 +21,24 @@ Screen button 4 cycles three modes, named on the button:
   left, right channel on the right, with the -60 dB and 0 dB ends of the scale under them.
 
 The face is built from native labels, rules, borders and background colours described in `PanelPage.txt`; there
-are no faceplate or knob bitmaps. The curve motif is static and only redrawn when the focused plug-in changes. The
-level meter takes `Sound:getLevel()` of the focused sound, scaled to dB the way Maschine's own level meter page
-scales it (`NI.UTILS.LevelScale.convertLevelTodBNormalized`); it rises at once and falls in the page's timer (25
-ticks a second). Gauges only touch a widget when a parameter's lit count changes, so an idle panel costs one timer
-pass.
+are no faceplate or knob bitmaps. Maschine has no path or line primitive, so the anti-aliased curve motif is the
+one small image on the page: a transparent 336 × 32 strip per plug-in under `pictures/`. It is static and only
+redrawn when the focused plug-in changes. The level meter takes `Sound:getLevel()` of the focused sound, scaled to
+dB the way Maschine's own level meter page scales it (`NI.UTILS.LevelScale.convertLevelTodBNormalized`); it rises
+at once and falls in the page's timer (25 ticks a second). Gauges only touch a widget when a parameter's lit count
+changes, so an idle panel costs one timer pass.
 
 `make_overlay.py` and `PanelPage.lua` started from Native Instruments' MIT-licensed Maschine+ Lab panel example.
 `make_overlay.py` writes `PanelPage.lua` and the `PanelPage.txt` stylesheet (the `Bar#PanelTable` list of plug-ins
-that have a panel, the native FACE rules, the per-plug-in accent colours and the VU level bars), and patches a
-Maschine 3.7.3 overlay: the controller registers the page on a borrowed page id, the plug-in page shows PANEL on
-button 4, and the skin's root imports the stylesheet. It is meant to be run against a `Custom/3.7.3` folder that
-already holds the three copied built-in files (or against `Built-in/3.7.3` when starting fresh).
+that have a panel, the native FACE rules, the per-plug-in accent colours and the VU level bars), copies the motif
+curve strips, and patches a Maschine 3.7.3 overlay: the controller registers the page on a borrowed page id, the
+plug-in page shows PANEL on button 4, and the skin's root imports the stylesheet. It is meant to be run against a
+`Custom/3.7.3` folder that already holds the three copied built-in files (or against `Built-in/3.7.3` when
+starting fresh).
 
-`panel_art.py` draws the slot-stack and browser icons: `icons/<Plugin>/MST_plugin_v2.png` (127 × 70) and
-`MST_artwork_v2.png` (134 × 66). Run it with the workspace Python (Pillow is installed there):
+`panel_art.py` draws the motif curve strips (`pictures/<key>-motif.png`, 336 × 32, transparent) and the slot-stack
+and browser icons: `icons/<Plugin>/MST_plugin_v2.png` (127 × 70) and `MST_artwork_v2.png` (134 × 66). Run it with
+the workspace Python (Pillow is installed there):
 
 ```powershell
 E:\website\.venv\Scripts\python.exe panel_art.py
