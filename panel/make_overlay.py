@@ -13,11 +13,13 @@ already has them, else from Built-in):
 - the plug-in page (ControlPageMK3.lua) shows PANEL on button 4 for a plug-in that has a panel;
 - the skin's root imports the stylesheet.
 
-The panel is native: PanelPage.lua draws the eight parameters of the plug-in page with Maschine's own parameter
-widgets (names, values and units from the plug-in), so it needs no pictures. To add a panel, add the plug-in's key
-to PANELS.
+The eight parameters of the plug-in page are drawn with Maschine's own parameter widgets (names, values and units
+from the plug-in) in every mode. The pictures in pictures/ are the faceplate halves, the knob strips and the
+styles for the level bars PanelPage.lua shows in its FACE and VU modes. To add a panel, add the plug-in's key to
+PANELS and draw its pictures with panel_art.py.
 """
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -33,6 +35,23 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 # The plug-ins that have a panel. The key is the plug-in's name as Maschine shows it, in lower case, letters and
 # digits only. PanelPage.lua looks the key up in the stylesheet's Bar#PanelTable (property panel-<key>).
 PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble"]
+
+PICTURES = "Maschine/HW/MH1071/Panel/"
+FRAMES = 64
+
+# The level bar of each panel, the plug-in's accent colour from panel_art.py SPECS (knob_accent).
+ACCENTS = {
+    "afterglow": "rgb(255, 154, 92)",
+    "soulchords": "rgb(199, 154, 63)",
+    "darkpluck": "rgb(123, 92, 255)",
+    "lowend": "rgb(255, 122, 45)",
+    "pump": "rgb(255, 74, 61)",
+    "rumble": "rgb(95, 211, 196)",
+}
+
+# The progress bars: the two thin ones in the faceplate's slots, and the four large ones of VU mode.
+BARS = ["PanelVuStripLeft", "PanelVuStripRight", "PanelVuLiveLeft", "PanelVuLiveRight",
+        "PanelVuPeakLeft", "PanelVuPeakRight"]
 
 # Page ids that exist in Maschine and that no page of Maschine+ uses. The first one that the controller script does
 # not register yet is taken, so the PANEL page works next to other added pages.
@@ -75,23 +94,78 @@ for key in PANELS:
         sys.exit(f"{key}: a panel key starts with a letter and has lower-case letters and digits only")
     css.append(f"    panel-{key}: yes;")
 css += ["}", "",
-        "// Background of the display area above the parameter bar",
+        "// The band between the head row and the parameter bar",
         "Bar#PanelPageScreenLeft Bar.StudioDisplay,",
         "Bar#PanelPageScreenRight Bar.StudioDisplay",
         "{",
         "    background-color: $colorStandardBGColor;",
         "    outer-margin-top: 1;",
-        "}", "",
-        "// The plug-in name over the parameter bar on the left display",
-        "Bar#PanelPageScreenLeft MultilineLabel#PanelTitle",
-        "{",
-        "    font-name: $fontPragmatica;",
-        "    font-size: 30;",
-        "    foreground-color: $colorWhite;",
-        "    horizontal-alignment: center;",
-        "    vertical-alignment: center;",
         "}", ""]
+
+pictures = set()
+
+# The faceplate: a 480 x 155 picture per display, in the band between the head row and the parameter bar.
+css += ["// Faceplate", "Label.PanelArt", "{", "    width: 480;", "    height: 155;", "}", ""]
+for key in PANELS:
+    for side in ("Left", "Right"):
+        file = f"{key}-art-{side.lower()}.png"
+        pictures.add(file)
+        css += [f"Label#PanelArt{side}[panel={key}]", "{", f'    image: url("{PICTURES}{file}");', "}", ""]
+
+# The knobs: one 64-frame strip per plug-in, drawn over the faceplate.
+css += ["// Knobs", "Label.PanelKnob", "{", "    width: 66;", "    height: 66;", "}", ""]
+for key in PANELS:
+    file = f"{key}-knob.png"
+    pictures.add(file)
+    # no animation-index here: a rule this specific would win over the [frame=...] rules below
+    css += [f"Label.PanelKnob[panel={key}]", "{", f'    image: url("{PICTURES}{file}");',
+            f"    animations: {FRAMES};", "}", ""]
+css += ["// One rule per frame. Attribute values must be identifiers, hence f0 .. f63."]
+css += [f"Label.PanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
+css += [""]
+
+# The plug-in name, centred in PLAIN mode and large above the meters in VU mode.
+css += ["// Title", "MultilineLabel#PanelTitle", "{",
+        "    width: 480;", "    height: 155;", "    font-name: $fontPragmatica;", "    font-size: 30;",
+        "    foreground-color: $colorWhite;", "    horizontal-alignment: center;",
+        "    vertical-alignment: center;", "}", "",
+        "MultilineLabel#PanelVuTitle", "{",
+        "    width: 480;", "    height: 50;", "    font-name: $fontPragmatica;", "    font-size: 32;",
+        "    foreground-color: $colorWhite;", "    horizontal-alignment: center;",
+        "    vertical-alignment: center;", "}", "",
+        "// Channel captions over the large level bars of VU mode",
+        "Label#PanelVuCaptionLeft,", "Label#PanelVuCaptionRight", "{",
+        "    width: 200;", "    height: 14;", "    font-name: $fontPragmatica;", "    font-size: 11;",
+        "    foreground-color: rgba(255, 255, 255, 130);", "    horizontal-alignment: left;",
+        "    vertical-alignment: center;", "}", ""]
+
+
+def bar_rule(names, width, height, background, border, indicator):
+    lines = [f"ProgressBar#{name}" + ("," if i < len(names) - 1 else "") for i, name in enumerate(names)]
+    lines += ["{", f"    width: {width};", f"    height: {height};", "    margin-left: 0;", "    margin-right: 0;",
+              "    margin-top: 0;", "    margin-bottom: 0;",
+              f"    background-color: {background};", f"    background-border-color: {border};", "}", ""]
+    lines += [f"ProgressBar#{name} Label#indicator" + ("," if i < len(names) - 1 else "")
+              for i, name in enumerate(names)]
+    lines += ["{", f"    height: {indicator};", "    min-width: 0;", "}", ""]
+    return lines
+
+
+# The level bars: thin ones in the faceplate's slots (FACE), large ones in VU mode.
+css += ["// Level bars"]
+css += bar_rule(["PanelVuStripLeft", "PanelVuStripRight"], 432, 12, "no", "no", 8)
+css += bar_rule(["PanelVuLiveLeft", "PanelVuLiveRight"], 432, 30, "rgb(20, 20, 24)", "rgb(46, 46, 52)", 22)
+css += bar_rule(["PanelVuPeakLeft", "PanelVuPeakRight"], 432, 10, "no", "no", 6)
+for key in PANELS:
+    css += [f"ProgressBar#{name}[panel={key}] Label#indicator" + ("," if i < len(BARS) - 1 else "")
+            for i, name in enumerate(BARS)]
+    css += ["{", f"    background-color: {ACCENTS[key]};", "}", ""]
+
 write(STYLES + "PanelPage.txt", "\n".join(css) + "\n")
+
+(custom / "pictures" / PICTURES).mkdir(parents=True, exist_ok=True)
+for file in sorted(pictures):
+    shutil.copy(here / "pictures" / file, custom / "pictures" / PICTURES / file)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Controller: register the page

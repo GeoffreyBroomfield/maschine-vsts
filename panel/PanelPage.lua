@@ -2,12 +2,18 @@
 -- Copyright (c) 2026 inMusic NI GmbH
 
 ------------------------------------------------------------------------------------------------------------------------
--- PANEL page: the focused plug-in's parameters over both displays, drawn with Maschine's own parameter widgets.
+-- PANEL page: the focused plug-in's parameters over both displays, with a faceplate for the six custom VSTs.
 --
 -- A plug-in has a panel when PanelPage.txt lists it: Bar#PanelTable carries one property "panel-<key>" per panel,
 -- where <key> is the plug-in's name in lower case without anything but letters and digits.
 --
--- The page shows the eight parameters of the plug-in page in the native parameter bar: the names, values and
+-- The page has three modes, cycled by screen button 4:
+--   FACE  - the plug-in's faceplate picture, a knob per parameter, and its output level in the slots under the two
+--           displays;
+--   PLAIN - the plug-in's name over nothing but the parameter bar;
+--   VU    - the plug-in's name over a large level meter, left display for the left channel and right for the right.
+--
+-- In every mode the eight parameters of the plug-in page sit in the native parameter bar: the names, values and
 -- units come from the plug-in itself, so they change with its parameter page. The left/right buttons and the
 -- on-screen arrows on the right display switch the parameter page; the page number sits above the widgets.
 -- A plug-in with one page has nothing to page, so the arrows are hidden there.
@@ -30,9 +36,34 @@ PanelPage = class( 'PanelPage', PageMaschine )
 PanelPage.PageID = nil
 
 local BUTTON_INDEX_BACK = 1
+local BUTTON_INDEX_MODE = 4
 local BUTTON_INDEX_PREVIOUS = 5
 local BUTTON_INDEX_NEXT = 6
 local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
+
+-- Geometry, in screen coordinates of one display. The faceplate pictures are 480 x 155 in the band below the
+-- 35 pixel head row: the knobs sit at the four encoder columns and the level bars in the slots at its bottom edge.
+local HEAD_HEIGHT = 35
+local COLUMN_WIDTH = 120        -- one encoder
+local KNOB_SIZE = 66            -- one frame of a knob strip
+local KNOB_Y = 84               -- top of a knob
+local BAR_X = 24
+local STRIP_Y = 167             -- top of a thin level bar in the faceplate slot
+local LIVE_Y = 112              -- top of a large level bar in VU mode
+local PEAK_Y = 152
+local VU_TITLE_Y = 46
+local VU_CAPTION_Y = 95
+local FRAMES = 64
+
+-- How fast a level bar falls, in normalised units per timer tick
+local LEVEL_FALL = 0.05
+local PEAK_FALL = 0.012
+
+local MODES = { "FACE", "PLAIN", "VU" }
+
+local ATTR_PANEL = NI.UTILS.Symbol("panel")
+local ATTR_FRAME = NI.UTILS.Symbol("frame")
+local BAR_VALUES = 1000         -- ProgressBar values run from 0 to 1000
 
 local Table = nil               -- the widget that carries the panel-<key> properties
 local Known = {}                -- key -> whether the stylesheet lists it
@@ -87,6 +118,13 @@ function PanelPage:__init(Controller)
 
     self.PageLEDs = { NI.HW.LED_CONTROL }
 
+    self.Mode = MODES[1]
+    self.Panel = nil            -- the key of the panel that shows
+    self.Frames = {}            -- per knob, the frame the widget shows now
+    self.KnobShown = {}         -- per knob, whether it shows (a page can have fewer than eight parameters)
+    self.Levels = { 0, 0 }      -- the level bars, left and right channel
+    self.Peaks = { 0, 0 }       -- the peak bars of VU mode
+    self.BarValues = {}         -- per progress bar, the value it shows now
     self.Ticks = 0
     self.TitleText = nil
     self.Failed = false
@@ -101,16 +139,10 @@ function PanelPage:setupScreen()
 
     self.Screen = ScreenMaschineStudio(self)
 
-    -- Left display: BACK on button 1. Right display: the arrows on buttons 5 and 6 page the parameters, and the
-    -- arrow label between them shows the current page.
+    -- Left display: BACK on button 1, the mode on button 4. Right display: the arrows on buttons 5 and 6 page the
+    -- parameters, and the arrow label between them shows the current page.
     self.Screen:styleScreenWithParameters(self.Screen.ScreenLeft, {"BACK", "", "", ""}, "HeadButton", false, false)
     self.Screen:styleScreenWithParameters(self.Screen.ScreenRight, {"<<", ">>", "", ""}, "HeadButton", false, false)
-
-    -- The name of the focused plug-in over the parameter bar on the left display
-    self.Screen.ScreenLeft.DisplayBar:style(NI.GUI.ALIGN_WIDGET_DOWN, "StudioDisplay")
-    self.Title = NI.GUI.insertMultilineLabel(self.Screen.ScreenLeft.DisplayBar, "PanelTitle")
-    self.Title:style("")
-    self.Screen.ScreenLeft.DisplayBar:setFlex(self.Title)
 
     -- The left/right buttons (hardware and the on-screen arrows) switch the parameter page
     self.ParameterHandler.PrevNextPageFunc =
@@ -118,10 +150,153 @@ function PanelPage:setupScreen()
             NI.DATA.ParameterCache.advanceFocusPage(App, Inc > 0)
         end
 
+    -- FACE: the faceplate pictures, the knobs over them and the level bars in their slots
+    self.ArtLeft = self:addLabel(self.Screen.ScreenLeft, "PanelArtLeft", "PanelArt", 0, HEAD_HEIGHT)
+    self.ArtRight = self:addLabel(self.Screen.ScreenRight, "PanelArtRight", "PanelArt", 0, HEAD_HEIGHT)
+
+    self.Knobs = {}
+    for Index = 1, 8 do
+        local Side = Index <= 4 and self.Screen.ScreenLeft or self.Screen.ScreenRight
+        local Column = (Index - 1) % 4
+        self.Knobs[Index] = self:addLabel(Side, "PanelKnob"..Index, "PanelKnob",
+            COLUMN_WIDTH * Column + COLUMN_WIDTH / 2 - KNOB_SIZE / 2, KNOB_Y)
+    end
+
+    self.StripLeft = self:addBar(self.Screen.ScreenLeft, "PanelVuStripLeft", BAR_X, STRIP_Y)
+    self.StripRight = self:addBar(self.Screen.ScreenRight, "PanelVuStripRight", BAR_X, STRIP_Y)
+
+    -- VU: a large level bar per channel, the peak bar under it
+    self.LiveLeft = self:addBar(self.Screen.ScreenLeft, "PanelVuLiveLeft", BAR_X, LIVE_Y)
+    self.LiveRight = self:addBar(self.Screen.ScreenRight, "PanelVuLiveRight", BAR_X, LIVE_Y)
+    self.PeakLeft = self:addBar(self.Screen.ScreenLeft, "PanelVuPeakLeft", BAR_X, PEAK_Y)
+    self.PeakRight = self:addBar(self.Screen.ScreenRight, "PanelVuPeakRight", BAR_X, PEAK_Y)
+
+    self.Bars = { self.StripLeft, self.StripRight, self.LiveLeft, self.LiveRight, self.PeakLeft, self.PeakRight }
+
+    -- PLAIN and VU: the name of the focused plug-in
+    self.Title = NI.GUI.insertMultilineLabel(self.Screen.ScreenLeft, "PanelTitle")
+    self.Title:style("")
+    self.Title:setNoAlign(true)
+    self.Title:setPos(0, HEAD_HEIGHT)
+
+    self.VuTitle = NI.GUI.insertMultilineLabel(self.Screen.ScreenLeft, "PanelVuTitle")
+    self.VuTitle:style("")
+    self.VuTitle:setNoAlign(true)
+    self.VuTitle:setPos(0, VU_TITLE_Y)
+
+    self.VuCaptionLeft = self:addLabel(self.Screen.ScreenLeft, "PanelVuCaptionLeft", "", BAR_X, VU_CAPTION_Y)
+    self.VuCaptionLeft:setText("LEFT")
+    self.VuCaptionRight = self:addLabel(self.Screen.ScreenRight, "PanelVuCaptionRight", "", BAR_X, VU_CAPTION_Y)
+    self.VuCaptionRight:setText("RIGHT")
+
     Table = NI.GUI.insertBar(self.Screen.ScreenLeft, "PanelTable")
     Table:style(NI.GUI.ALIGN_WIDGET_DOWN, "")
     Table:setNoAlign(true)
     Table:setVisible(false)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- A label placed by hand, outside the bars' flow
+function PanelPage:addLabel(Parent, Name, Style, X, Y)
+
+    local Widget = NI.GUI.insertLabel(Parent, Name)
+    Widget:style("", Style)
+    Widget:setNoAlign(true)
+    Widget:setPos(X, Y)
+    return Widget
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:addBar(Parent, Name, X, Y)
+
+    local Bar = NI.GUI.insertProgressBar(Parent, Name)
+    Bar:style(true, BAR_VALUES, NI.GUI.ProgressBar.PROGRESS_NORMAL, "")
+    Bar:setNoAlign(true)
+    Bar:setPos(X, Y)
+    self.BarValues[Name] = -1
+    return Bar
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The pictures of the panel that shows, on every widget that carries one
+function PanelPage:setPanel(Key)
+
+    if Key == self.Panel then
+        return
+    end
+
+    self.Panel = Key
+    self.Frames = {}
+
+    local Widgets = { self.ArtLeft, self.ArtRight }
+    for Index = 1, 8 do
+        Widgets[#Widgets + 1] = self.Knobs[Index]
+    end
+    for _, Bar in ipairs(self.Bars) do
+        Widgets[#Widgets + 1] = Bar
+    end
+
+    for _, Widget in ipairs(Widgets) do
+        Widget:setAttribute(ATTR_PANEL, Key)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- Shows the widgets of the current mode and names it on screen button 4
+function PanelPage:applyMode()
+
+    local Mode = self.Mode
+    local Face = Mode == "FACE"
+    local VU = Mode == "VU"
+
+    self.Title:setVisible(Mode == "PLAIN")
+    self.VuTitle:setVisible(VU)
+    self.VuCaptionLeft:setVisible(VU)
+    self.VuCaptionRight:setVisible(VU)
+    self.ArtLeft:setVisible(Face)
+    self.ArtRight:setVisible(Face)
+    self.KnobShown = {}
+    for Index = 1, 8 do
+        self.Knobs[Index]:setVisible(Face)
+    end
+    self.StripLeft:setVisible(Face)
+    self.StripRight:setVisible(Face)
+    self.LiveLeft:setVisible(VU)
+    self.LiveRight:setVisible(VU)
+    self.PeakLeft:setVisible(VU)
+    self.PeakRight:setVisible(VU)
+
+    local ModeButton = self.Screen.ScreenButton[BUTTON_INDEX_MODE]
+    ModeButton:style(Mode, "HeadButton")
+    ModeButton:setVisible(true)
+    ModeButton:setEnabled(true)
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:cycleMode()
+
+    local Index = 1
+    for i, Mode in ipairs(MODES) do
+        if Mode == self.Mode then
+            Index = i
+        end
+    end
+    self.Mode = MODES[Index % #MODES + 1]
+
+    self:guarded(function()
+        self:applyMode()
+        self:updateParameters(true)
+    end)
 
 end
 
@@ -150,7 +325,11 @@ function PanelPage:onShow(Show)
 
         self.Failed = false
         self.Ticks = 0
-        self:guarded(function() self:updateTitle() end)
+        self:guarded(function()
+            self:setPanel(PanelPage.getFocusPanel())
+            self:applyMode()
+            self:updateTitle()
+        end)
         NHLController:setEncoderMode(NI.HW.ENC_MODE_CONTROL)
         -- Maschine gives a page id it has no pad mode for no pads at all: play the sounds as on the plug-in page.
         -- Maschine turns this into Keyboard or 16 Velocity mode when one of them is on. The base class restores
@@ -179,6 +358,7 @@ function PanelPage:updateTitle()
     if Text ~= self.TitleText then
         self.TitleText = Text
         self.Title:setText(Text)
+        self.VuTitle:setText(Text)
     end
 
 end
@@ -214,6 +394,104 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
+-- Knob frames from the parameters; touches a widget only when the frame changes
+function PanelPage:updateKnobs()
+
+    if self.Mode ~= "FACE" then
+        return
+    end
+
+    for Index = 1, 8 do
+
+        -- a page with fewer than eight parameters leaves empty ones behind at the end, named ""
+        local Param = self.ParameterHandler.Parameters[Index]
+        local Name = Param and NI.GUI.ParameterWidgetHelper.getParameterName(Param) or ""
+        local Shown = Name ~= ""
+
+        if Shown ~= self.KnobShown[Index] then
+            self.KnobShown[Index] = Shown
+            self.Knobs[Index]:setVisible(Shown)
+        end
+
+        if Shown then
+            local Value = MaschineHelper.getModulatedValueNormalized(Param) or 0
+            local Frame = math.floor(math.max(0, math.min(1, Value)) * (FRAMES - 1) + 0.5)
+            if Frame ~= self.Frames[Index] then
+                self.Frames[Index] = Frame
+                self.Knobs[Index]:setAttribute(ATTR_FRAME, "f"..Frame)
+            end
+        end
+
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The focus sound's output level, scaled the way Maschine's own level meter page scales it
+function PanelPage:readLevels()
+
+    local LevelL, LevelR = 0, 0
+    local Sound = NI.DATA.StateHelper.getFocusSound(App)
+
+    if Sound then
+        LevelL = NI.UTILS.LevelScale.convertLevelTodBNormalized(Sound:getLevel(0), -60, 0) or 0
+        LevelR = NI.UTILS.LevelScale.convertLevelTodBNormalized(Sound:getLevel(1), -60, 0) or 0
+    end
+
+    return math.max(0, math.min(1, LevelL)), math.max(0, math.min(1, LevelR))
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+function PanelPage:setBar(Bar, Name, Value)
+
+    local New = math.floor(Value * BAR_VALUES + 0.5)
+    if New ~= self.BarValues[Name] then
+        self.BarValues[Name] = New
+        Bar:setValue(New)
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
+-- The level bars rise at once and fall at LEVEL_FALL; the peak bars of VU mode fall slower
+function PanelPage:updateMeter()
+
+    if self.Mode == "PLAIN" then
+        return
+    end
+
+    local RawL, RawR = self:readLevels()
+
+    for Channel = 1, 2 do
+        local Raw = Channel == 1 and RawL or RawR
+        local Level = self.Levels[Channel]
+        if Raw < Level then
+            Level = math.max(Raw, Level - LEVEL_FALL)
+        else
+            Level = Raw
+        end
+        self.Levels[Channel] = Level
+        self.Peaks[Channel] = math.max(self.Peaks[Channel] - PEAK_FALL, Level)
+    end
+
+    if self.Mode == "FACE" then
+        self:setBar(self.StripLeft, "PanelVuStripLeft", self.Levels[1])
+        self:setBar(self.StripRight, "PanelVuStripRight", self.Levels[2])
+    else
+        self:setBar(self.LiveLeft, "PanelVuLiveLeft", self.Levels[1])
+        self:setBar(self.LiveRight, "PanelVuLiveRight", self.Levels[2])
+        self:setBar(self.PeakLeft, "PanelVuPeakLeft", self.Peaks[1])
+        self:setBar(self.PeakRight, "PanelVuPeakRight", self.Peaks[2])
+    end
+
+end
+
+------------------------------------------------------------------------------------------------------------------------
+
 -- The eight parameters of the focus slot's page, as the plug-in page collects them
 function PanelPage:updateParameters(ForceUpdate)
 
@@ -229,6 +507,9 @@ function PanelPage:updateParameters(ForceUpdate)
 
     PageMaschine.updateParameters(self, ForceUpdate)
     self:updateScreenButtons(ForceUpdate)
+
+    self:guarded(function() self:updateKnobs() end)
+    self:guarded(function() self:updateMeter() end)
 
 end
 
@@ -253,6 +534,7 @@ function PanelPage:onControllerTimer()
             return
         end
 
+        self:setPanel(Key)
         self:updateTitle()
         self:updateParameters()
 
@@ -268,6 +550,13 @@ function PanelPage:onScreenButton(Index, Pressed)
     if Index == BUTTON_INDEX_BACK then
         if Pressed then
             NHLController:getPageStack():popPage()
+        end
+        return
+    end
+
+    if Index == BUTTON_INDEX_MODE then
+        if Pressed then
+            self:cycleMode()
         end
         return
     end
