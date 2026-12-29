@@ -18,7 +18,13 @@ table are this repository's own.
 
 ## Screenshots
 
-![The native PANEL face on the MASCHINE+ displays](screenshots/native-panel-on-the-unit.png)
+LowEnd on the MASCHINE+ displays:
+
+![LowEnd's native PANEL face](screenshots/lowend-face.png)
+
+Afterglow page 2:
+
+![Afterglow's native PANEL face](screenshots/afterglow-face.png)
 
 ## The plug-ins
 
