@@ -1,36 +1,297 @@
 # Maschine+ lightweight VSTs
 
-Six small VST3 bundles for the Maschine+ (Intel Atom E3940, 3.7 GB RAM, no AVX):
+Six small VST3 plug-ins for the Native Instruments MASCHINE+: four instruments and two effects. They are built
+for the unit itself — an Intel Atom E3940, 3.7 GB RAM, no AVX — and for the way MASCHINE+ hosts a plug-in: it puts
+the parameters on its knobs and displays and never opens an editor. None of these has a GUI. Each one is a
+single-component VST3 (processor and edit controller in one object) built from a parameter table, with a plain C++
+DSP engine behind it.
 
-- **Afterglow** — six-voice two-oscillator pad with slow filter movement, chorus, and a Wave selector (Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri). No built-in reverb or noise layer; pair it with LowEnd for sub and Rumble for space.
-- **SoulChords** — 16-pad chord-bank instrument, four banks (Neo Soul, RnB, J-Pop, Dark), key and voicing controls.
-- **DarkPluck** — eight-voice 2-op FM pluck/bell with a sine sub.
-- **LowEnd** — monophonic bass engine with three parameter pages: page 1 keeps Mode (Tech Bass / 808 / Reese), Cutoff, Attack, Decay, Sustain, Release, Glide and Drive; page 2 adds Sub, Sub 2, Harmonics, Filter EG, EG Decay, Resonance, Click and Level; page 3 adds Pitch EG, Pitch Decay, Pitch Vel and Filter EG Vel. Filter EG and Pitch EG are bipolar: positive opens pitch/cutoff and decays toward the base, negative closes them first and decays toward the base. LowEnd has no polyphony control; it is one voice and retriggers that voice. A new note cuts the previous note — envelope, filter and oscillators restart behind a two-millisecond fade so the cut does not click — like a sampler’s “Cut itself” option.
-- **Pump** — tempo-synced ducking effect.
-- **Rumble** — small four-line FDN reverb with drive.
+The vendor name the unit lists them under is `Geoffrey Broomfield`; every bundle is version 1.0.0.
 
-The [`panel/`](panel/README.md) folder puts the Maschine+ PANEL page — a faceplate, knobs and audio level bars in three modes — and the slot-stack icons on the unit for all six.
+The [`panel/`](panel/README.md) folder puts the MASCHINE+ PANEL page — a faceplate, knobs and audio level bars in
+three modes — and the slot-stack icons on the unit for all six.
 
-The common VST helpers under `common/` and the build files under `cmake/`, `tools/`, and `tests/`
-come from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see `LICENSE.txt` and
-`THIRD-PARTY-NOTICES.txt`). The six plug-ins and the additions to the parameter display table are
-this repository's own.
+The common VST helpers under `common/` and the build files under `cmake/`, `docker/`, `tools/` and `tests/` come
+from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see [LICENSE.txt](LICENSE.txt) and
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). The six plug-ins and the additions to the parameter display
+table are this repository's own.
+
+## The plug-ins
+
+### Afterglow — instrument, 6 voices
+
+A two-oscillator pad. Each voice passes a ladder filter that a slow LFO sweeps when Movement is up, the two
+oscillators are detuned, and a chorus sits across the output. The Wave selector picks the pair of waves. No
+reverb or noise layer: pair it with Rumble for space and LowEnd for sub.
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Attack | 0.05 – 4.0 s | 1.2 s |
+| Release | 0.1 – 8.0 s | 2.5 s |
+| Cutoff | 100 Hz – 12 kHz | 1.4 kHz |
+| Movement | 0 – 100 % | 45 % |
+| Detune | 0 – 100 % | 30 % |
+| Chorus | 0 – 100 % | 40 % |
+| Wave | Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri | Saw+Saw |
+| Level | 0 – 1 gain, shown in dB | 0.75 |
+
+### SoulChords — instrument, 16 voices
+
+A chord-bank instrument: a note plays one chord of the selected bank — 16 per bank, four banks — transposed by
+Key. The notes of the chord are spread over up to 120 ms by Strum and panned across the stereo field, each in
+its own voice. Voicing re-voices the chord. Tone is a ladder low-pass and Chorus sits on the output.
+
+A note picks its pad by pitch: 16 semitones upward from C3 (60) give the 16 chords in order, and pitches 36–51
+are shifted up an octave into that range.
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Key | C – B | C |
+| Bank | Neo Soul, RnB, J-Pop, Dark | Neo Soul |
+| Voicing | Close, Drop 2, Open | Close |
+| Strum | 0 – 120 ms | 18 ms |
+| Attack | 0.005 – 2.0 s | 40 ms |
+| Release | 0.1 – 6.0 s | 1.2 s |
+| Tone | 300 Hz – 9 kHz | 2.8 kHz |
+| Chorus | 0 – 100 % | 35 % |
+
+### DarkPluck — instrument, 8 voices
+
+A two-operator FM pluck and bell: a sine modulator at twice the carrier frequency, with Mod as the modulation
+index, plus a sine sub an octave down. Drive saturates the mix before the ladder low-pass (Tone), Width spreads
+the voices across the stereo field, and a soft clip catches the output. The envelope is a fast attack and a
+decaying tail.
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Mod | 0 – 100 % | 35 % |
+| Decay | 0.04 – 2.5 s | 350 ms |
+| Tone | 200 Hz – 10 kHz | 2.2 kHz |
+| Drive | 0 – 100 % | 30 % |
+| Sub | 0 – 100 % | 20 % |
+| Width | 0 – 100 % | 50 % |
+| Attack | 1 – 250 ms | 2 ms |
+| Level | 0 – 1 gain, shown in dB | 0.78 |
+
+### LowEnd — instrument, one voice, three parameter pages
+
+A monophonic bass engine in three modes: Tech Bass (two saws and a quiet octave), 808 (a sine body with
+harmonics and a pitch drop on every note) and Reese (detuned saw pair and an octave). Two sine subs — Sub at the
+note's pitch, Sub 2 an octave below — add the low end, Click is a short noise transient into the drive stage, and
+a ladder filter with drive and output soft clip finishes the voice. One voice, no polyphony control: a new note
+retriggers it and cuts the previous note — envelope, filter and oscillators restart behind a two-millisecond
+fade, like a sampler's "Cut itself" option. The output is the same on both channels.
+
+The ADSR envelope is the VCA. Filter EG and Pitch EG are bipolar: a positive value opens cutoff or pitch and
+decays back to the base, a negative value closes them first and decays to the base. Pitch Vel and Filter EG Vel
+scale the two envelopes by velocity. Pitch EG is in semitones (±24).
+
+| Page | Parameter | Range | Default |
+| --- | --- | --- | --- |
+| 1 | Mode | Tech Bass, 808, Reese | Tech Bass |
+| 1 | Cutoff | 60 Hz – 6 kHz | 400 Hz |
+| 1 | Attack | 1 ms – 2 s | 4 ms |
+| 1 | Decay | 20 ms – 3 s | 350 ms |
+| 1 | Sustain | 0 – 100 % | 35 % |
+| 1 | Release | 10 ms – 3 s | 250 ms |
+| 1 | Glide | 0 – 300 ms | 15 ms |
+| 1 | Drive | 0 – 100 % | 35 % |
+| 2 | Sub | 0 – 100 % | 55 % |
+| 2 | Sub 2 | 0 – 100 % | 40 % |
+| 2 | Harmonics | 0 – 100 % | 25 % |
+| 2 | Filter EG | −100 – +100 % | +55 % |
+| 2 | EG Decay | 10 ms – 2 s | 250 ms |
+| 2 | Resonance | 0 – 100 % | 35 % |
+| 2 | Click | 0 – 100 % | 20 % |
+| 2 | Level | 0 – 1 gain, shown in dB | 0.85 |
+| 3 | Pitch EG | −24 – +24 st | 0 st |
+| 3 | Pitch Decay | 1 ms – 1 s | 60 ms |
+| 3 | Pitch Vel | 0 – 100 % | 50 % |
+| 3 | Filter EG Vel | 0 – 100 % | 50 % |
+
+### Pump — effect
+
+A tempo-synced ducking device: it turns the gain down at the start of each cycle and lets it rise back. The
+cycle length is Rate, the ducking part of it is Release (a fraction of the cycle), Shape curves the rise, Offset
+shifts the cycle, Smooth takes the corners off and Makeup restores level. The phase comes from the host's project
+time when the host provides it, so the pump locks to the grid; without it Pump free-runs at the host tempo, or
+120 BPM if there is none.
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Rate | 1/1, 1/2, 1/4, 1/8, 1/16, 1/32 | 1/4 |
+| Depth | 0 – 100 % | 80 % |
+| Shape | 0 – 100 % | 50 % |
+| Offset | 0 – 100 % | 0 % |
+| Release | 2 – 100 % | 45 % |
+| Mix | 0 – 100 % | 100 % |
+| Makeup | 0.25 – 4.0 gain | 1.0 |
+| Smooth | 0 – 100 % | 20 % |
+
+### Rumble — effect
+
+A small four-line feedback delay network reverb: two allpass diffusers in front, four delay lines at fixed
+ratios of Size, damping under Tone, Predelay on the input, drive on the wet signal, stereo Width and a wet/dry
+Mix.
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Size | 0 – 100 % | 40 % |
+| Decay | 20 – 97 % | 62 % |
+| Tone | 200 Hz – 9 kHz | 1.8 kHz |
+| Predelay | 0 – 80 ms | 12 ms |
+| Drive | 0 – 100 % | 30 % |
+| Width | 0 – 100 % | 60 % |
+| Mix | 0 – 100 % | 35 % |
+| Level | 0 – 1 gain, shown in dB | 0.85 |
+
+## Repository layout
+
+```
+common/dsp/     DSP building blocks shared by the engines, header-only, no VST3 dependency: Envelope, LadderFilter,
+                Saw, Smoother, OnePole, DelayLine, Allpass, Halfband, EnvelopeFollower, SlowRandom, Random,
+                Saturation, Denormals, Simd, Math
+common/vst/     the VST3 side shared by the six:
+                  ParamTable   parameter scales (linear, exponential, squared) and display/parse of value strings
+                               ("1.2 kHz", "12 ms", "-6.0 dB", "C#", choice labels)
+                  ParamEffect  SingleComponentEffect base: parameters from the table, display strings, state,
+                               audio bus defaults
+                  State        the state blob: magic, version, entries keyed by parameter id
+plugins/<name>/ <Name>Params.h   the plug-in's parameter table (the id of a parameter is its row index)
+                <Name>Engine.h/.cpp  plain C++ DSP: Settings struct, noteOn/noteOff or process, render
+                <Name>Plugin.cpp     the VST3 wrapper: buses, sample size, engine calls, state migration
+cmake/          AddPlugin.cmake    lab_add_plugin(): builds the bundle, runs the SDK's moduleinfotool and validator
+                                   on it as post-build steps; a failed validator test fails the build
+                Vst3Sdk.cmake     fetches the VST3 SDK v3.8.1_build_84 without VSTGUI and its examples
+                TargetLauncher.cmake  runs the built tools and tests under the device sysroot loader in a cross build
+docker/         Dockerfile.host and build-vsts.sh: Ubuntu 22.04, GCC 10, CMake, Ninja
+tests/          common_tests: the DSP and VST helper tests
+tools/          vst3render, wavstats and helper scripts (below)
+panel/          the MASCHINE+ PANEL page, its pictures and generator scripts; see panel/README.md
+```
 
 ## Build
 
-Build on Ubuntu 22.04 with GCC 10 so the resulting `.so` files stay within the unit's
-`GLIBCXX_3.4.29` ceiling:
+The build can run on the unit's own architecture or in the supplied container. What matters is the C++ library
+ceiling on the device: `GLIBCXX_3.4.29`. Ubuntu 22.04's GCC 10 keeps the bundles at or below it; a newer GCC can
+pull in later symbols, which the unit's libstdc++ does not have.
 
 ```sh
 docker build -f docker/Dockerfile.host -t maschine-vsts-host:22.04 docker
 docker run --rm -v "$PWD":/src maschine-vsts-host:22.04
 ```
 
-The bundles land in `build/host/VST3/Release/*.vst3`. Check the symbol ceiling before installing:
+The container configures `build/host` with Ninja, builds every plug-in and `vst3render`, runs the tests, and
+stops at the first failure. The bundles land in `build/host/VST3/Release/<Name>.vst3`, the render host at
+`build/host/tools/vst3render/vst3render`.
+
+The same build without Docker, on Linux with a C++20 compiler, CMake ≥ 3.25 and Ninja:
+
+```sh
+cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/host
+```
+
+CMake fetches the VST3 SDK at configure time. Without network access, point it at a checkout that has the
+`base`, `cmake`, `pluginterfaces` and `public.sdk` submodules:
+
+```sh
+cmake -S . -B build/host -G Ninja -DFETCHCONTENT_SOURCE_DIR_VST3SDK=/path/to/vst3sdk
+```
+
+Options: `LAB_BUILD_TOOLS=OFF` leaves out `vst3render`, `LAB_BUILD_TESTS=OFF` leaves out the tests,
+`LAB_RUN_TARGET_TOOLS=OFF` stops the build from running the validator and moduleinfotool on the bundles (they need
+to execute on the build machine; a cross build to another architecture cannot).
+
+Check the symbol ceiling before installing:
 
 ```sh
 objdump -T build/host/VST3/Release/Afterglow.vst3/Contents/x86_64-linux/Afterglow.so \
   | grep -o 'GLIBCXX_[0-9.]*' | sort -u
 ```
 
-Copy each `.vst3` directory to `/run/media/mmcblk0p1/Native Instruments/VST/` on the unit and rescan.
+## Tests
+
+`common_tests` is a single binary with no test framework: every `CHECK` that fails prints its file and line, and
+the exit status is the number of failures. `ctest --test-dir build/host --output-on-failure` runs it (the Docker
+build already does).
+
+It covers the parameter table (display text and parsing round trips for every display kind), the state blob
+(round trip, unknown ids skipped, short streams refused), and the DSP building blocks: saw, ladder filter, ADSR
+envelope, half-band decimator, delay line, allpass, envelope follower and slow random. It also holds the LowEnd
+retrigger contract: a new note cuts the previous one, the cut is a two-millisecond fade rather than a step, and
+the filter and oscillators restart from silence.
+
+## Offline renders and measurements
+
+`vst3render` loads any VST3 bundle and renders it offline to a 32-bit float stereo WAV, on the build machine or on
+the unit. It is the way to measure a change without playing a pattern:
+
+```
+vst3render --out out.wav [--rate 48000] [--seconds 4] [--block 256] [--in input.wav]
+           [--mono-in] [--note-ids] [--bench] [--show-params]
+           --plugin A.vst3 [--preset file] [--params "id=value[@time],..."]
+                           [--notes "pitch:start:length:velocity,..."]
+                           [--pressure "pitch:time:value,..."] [--state-out file]
+           [--plugin B.vst3 ...]
+```
+
+Each `--plugin` starts a stage; later stages take the output of the stage before. `--params` takes normalized
+values (with `@time` to change one mid-render), `--notes` and `--pressure` take seconds and velocities from 0 to
+1, `--preset` loads a `.vstpreset` or a component-state file, `--show-params` prints every parameter as the
+plug-in displays it, `--state-out` saves the component state, and `--bench` prints the share of the render time
+spent inside `process()`. The exit status is 2 if the output contains a NaN or infinity.
+
+```sh
+build/host/tools/vst3render/vst3render --out /tmp/lowend.wav --seconds 2 \
+  --plugin build/host/VST3/Release/LowEnd.vst3 \
+  --notes "36:0:0.4:0.9,36:0.5:0.4:0.9"
+
+# a pluck through the reverb: one stage into the next
+build/host/tools/vst3render/vst3render --out /tmp/pluck-wet.wav --seconds 3 \
+  --plugin build/host/VST3/Release/DarkPluck.vst3 --notes "60:0:0.2:0.8" \
+  --plugin build/host/VST3/Release/Rumble.vst3
+```
+
+`tools/wavstats.py` prints the level and stereo figures of such WAV files (needs numpy):
+`python3 tools/wavstats.py /tmp/lowend.wav`.
+
+Three more scripts live in `tools/`, written for the work they measure:
+
+- `tools/design_halfband.py` designs the half-band FIR coefficients in `common/dsp/Halfband.h` and prints them.
+- `tools/render_chord_kit.py` renders a 16-pad chord kit through Afterglow with `vst3render` and writes 24-bit
+  WAVs. It was written against an earlier Afterglow whose row 6 was Air; row 6 is Wave now, so the Wave choice it
+  passes is not the one it was written for.
+- `tools/measure_spur.py` and `tools/measure_zacken.py` drive `Spur.vst3` and `Zacken.vst3`, which this
+  repository does not build.
+
+## Install on the unit
+
+Copy each `.vst3` directory to `/run/media/mmcblk0p1/Native Instruments/VST/` on the unit, switch **Custom VSTs**
+on under Settings > Advanced if it is off, and rescan. The six show up under vendor `Geoffrey Broomfield`.
+
+The panel overlay is separate: `panel/make_overlay.py` writes the page and its stylesheet into a Custom Resources
+overlay. [panel/README.md](panel/README.md) has the details.
+
+## Notes
+
+- **The parameter table is the interface.** The row index of a parameter is its VST3 id, and saved projects,
+  presets and automation refer to parameters by that id: append rows, never reorder or remove them.
+- **State is versioned.** A plug-in writes a magic (four letters, e.g. `LOWE`), a version and its parameter
+  values keyed by id. Unknown ids are skipped and missing ones keep their defaults, so adding a parameter does not
+  need a version bump; a version changes only when a stored value changes meaning. LowEnd is on version 6 and
+  still loads version 4 and 5 states (version 6 made its two envelope amounts bipolar).
+- **LowEnd is one voice.** A new note retriggers the voice and cuts the previous note — envelope, filter and
+  oscillators restart behind a 2 ms fade, like a sampler's "Cut itself".
+- **Pump reads the host.** Its ducking phase comes from the host's project time, falling back to the host tempo
+  and then to 120 BPM.
+- **32-bit samples.** The plug-ins announce `kSample32` only. Instruments accept no audio input; the two effects
+  take stereo in and stereo out.
+- **No editor, by design.** Values are typed and displayed through the parameter table's display strings
+  (`getParamStringByValue` / `getParamValueByString`), which is what the unit's controller uses.
+
+## Licence
+
+MIT — see [LICENSE.txt](LICENSE.txt). The build fetches the Steinberg VST3 SDK (v3.8.1_build_84, MIT) and compiles
+parts of it into the bundles, the render host and the tests; its notice is in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
