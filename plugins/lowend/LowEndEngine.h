@@ -51,10 +51,15 @@ private:
     void updateControl(bool snap);
     void startNote(int pitch, float velocity);
     void removeHeld(int pitch);
+    bool isHeld(int pitch) const;
 
     int framesToControl_ = 0;
     int idleFrames_ = 0;
     int tailFrames_ = 0;
+    int fadeFrames_ = 0;
+    int fadeLength_ = 0;
+    int pendingPitch_ = -1;
+    float pendingVelocity_ = 0.f;
     bool sleeping_ = true;
     bool active_ = false;
     bool held_ = false;

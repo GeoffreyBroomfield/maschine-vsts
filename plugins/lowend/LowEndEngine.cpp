@@ -26,6 +26,7 @@ void Engine::prepare(double sampleRate)
     sampleRate_ = static_cast<float>(sampleRate);
     controlRate_ = sampleRate_ / kControlSamples;
     tailFrames_ = static_cast<int>(0.35f * sampleRate_);
+    fadeLength_ = std::max(1, static_cast<int>(0.002f * sampleRate_));
     clickDecay_ = std::exp(-1.f / (0.0015f * sampleRate_));
     pitchDecay_ = std::exp(-1.f / (0.028f * sampleRate_));
 
@@ -42,6 +43,9 @@ void Engine::reset()
     held_ = false;
     pitch_ = -1;
     heldCount_ = 0;
+    fadeFrames_ = 0;
+    pendingPitch_ = -1;
+    pendingVelocity_ = 0.f;
     velocity_ = 0.f;
     subPhase_ = 0.f;
     sub2Phase_ = 0.f;
@@ -137,6 +141,15 @@ void Engine::removeHeld(int pitch)
     }
 }
 
+bool Engine::isHeld(int pitch) const
+{
+    for (int i = 0; i < heldCount_; ++i) {
+        if (heldNotes_[i] == pitch)
+            return true;
+    }
+    return false;
+}
+
 void Engine::noteOn(int pitch, int noteId, float velocity)
 {
     (void)noteId;
@@ -149,6 +162,17 @@ void Engine::noteOn(int pitch, int noteId, float velocity)
     removeHeld(pitch);
     if (heldCount_ < 8)
         heldNotes_[heldCount_++] = pitch;
+
+    // Cutting the sounding note from one sample to the next steps the output to zero and clicks.
+    // Fade the voice out over two milliseconds first, then start the new note from silence. A
+    // second note that lands during the fade replaces the first and starts when the fade ends.
+    if (active_) {
+        pendingPitch_ = pitch;
+        pendingVelocity_ = std::clamp(velocity, 0.f, 1.f);
+        if (fadeFrames_ == 0)
+            fadeFrames_ = fadeLength_;
+        return;
+    }
     startNote(pitch, velocity);
 }
 
@@ -212,7 +236,8 @@ bool Engine::render(float *left, float *right, int frames)
             }
             currentHz_ += glideCoef * (targetHz_ - currentHz_);
             const float pEnv = env_.next(envelope_);
-            if (pEnv < 1e-4f && (env_.idle() || env_.releasing() || envelope_.sustain < 0.001f)) {
+            if (fadeFrames_ == 0 && pEnv < 1e-4f &&
+                (env_.idle() || env_.releasing() || envelope_.sustain < 0.001f)) {
                 env_.reset();
                 active_ = false;
                 held_ = false;
@@ -268,7 +293,23 @@ bool Engine::render(float *left, float *right, int frames)
             const float driveComp = 1.f / (1.f + 2.0f * lastDrive_);
             const float driven = lab::dsp::tanhPade((raw + clickNoise) * drive) * driveComp;
             const float filtered = filter_.process(driven, ladder) * ladderMakeup;
-            const float out = lab::dsp::softClip(filtered * lastLevel_ * kOutputTrim, 0.65f, 0.95f);
+            float out = lab::dsp::softClip(filtered * lastLevel_ * kOutputTrim, 0.65f, 0.95f);
+            if (fadeFrames_ > 0) {
+                out *= lab::dsp::smoothstep(static_cast<float>(fadeFrames_) / static_cast<float>(fadeLength_));
+                if (--fadeFrames_ == 0 && pendingPitch_ >= 0) {
+                    const int pitch = pendingPitch_;
+                    const float velocity = pendingVelocity_;
+                    pendingPitch_ = -1;
+                    if (isHeld(pitch)) {
+                        startNote(pitch, velocity);
+                    } else {
+                        active_ = false;
+                        held_ = false;
+                        env_.reset();
+                        filter_.reset();
+                    }
+                }
+            }
             left[i] = out;
             right[i] = out;
         }

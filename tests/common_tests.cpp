@@ -343,12 +343,26 @@ void testLowEndRetrigger()
         tail = std::max(tail, std::fabs(left[i]));
     CHECK(tail > 0.1f);
 
-    // Cut itself: a new note replaces the previous one from silence. The envelope, the ladder
-    // filter that sits after the VCA, and the oscillators all start over, so the release tail
-    // of the last note cannot ring into this one.
+    // Cut itself: a new note replaces the previous one. The switch starts at the level the last
+    // note left and fades it out over a couple of milliseconds, so the cut has no step and does
+    // not click; the envelope, the ladder filter that sits after the VCA, and the oscillators
+    // all start over, so nothing of the last note rings into this one.
+    const float last = left[5999];
     engine.noteOn(36, -1, 1.f);
     engine.render(left, right, 2000);
-    CHECK(std::fabs(left[0]) < 1e-3f);
+    CHECK(std::fabs(left[0] - last) < 1e-3f);
+    float fadeStep = 0;
+    for (int i = 1; i < 90; ++i)
+        fadeStep = std::max(fadeStep, std::fabs(left[i] - left[i - 1]));
+    CHECK(fadeStep < 0.02f);
+    float dip = 1.f;
+    for (int i = 0; i + 5 < 200; ++i) {
+        float peak5 = 0;
+        for (int j = 0; j < 5; ++j)
+            peak5 = std::max(peak5, std::fabs(left[i + j]));
+        dip = std::min(dip, peak5);
+    }
+    CHECK(dip < 0.005f);
     float peak = 0;
     for (int i = 0; i < 2000; ++i)
         peak = std::max(peak, std::fabs(left[i]));
