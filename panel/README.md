@@ -13,16 +13,15 @@ Screen button 4 cycles three modes, named on the button:
 
 - **FACE** — a native flat face in the band above the parameter bar: a segmented bar gauge for each parameter at
   the four encoder columns of each display, a 36-block output meter along the bottom edge of each display (left
-  channel on the left, right channel on the right), and the plug-in's motif in the title band. The motif animates
-  on the right display only. A gauge follows the parameter's normalised value, modulation included; a page with
-  fewer than eight parameters leaves the unused gauges empty.
+  channel on the left, right channel on the right), and the plug-in's static motif on the right display. A gauge
+  follows the parameter's normalised value, modulation included; a page with fewer than eight parameters leaves
+  the unused gauges empty.
 - **PLAIN** — the plug-in's name over the parameter bar, nothing else.
 - **VU** — the plug-in's name over a large level meter: a wide bar and a peak bar per display, left channel on the
   left, right channel on the right, with the -60 dB and 0 dB ends of the scale under them.
 
 The face is built from native labels, rules, borders and background colours described in `PanelPage.txt`; there
-are no faceplate or knob bitmaps. The right-screen motif steps through its 32-step pattern every 6 controller
-ticks (about 8.3 fps) while FACE is visible, and does no work in the other modes or when the panel is hidden. The
+are no faceplate or knob bitmaps. The motif is static and only redrawn when the focused plug-in changes. The
 level meter takes `Sound:getLevel()` of the focused sound, scaled to dB the way Maschine's own level meter page
 scales it (`NI.UTILS.LevelScale.convertLevelTodBNormalized`); it rises at once and falls in the page's timer (25
 ticks a second). Gauges only touch a widget when a parameter's lit count changes, so an idle panel costs one timer

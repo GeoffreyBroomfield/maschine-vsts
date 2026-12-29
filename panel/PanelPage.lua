@@ -8,7 +8,7 @@
 -- where <key> is the plug-in's name in lower case without anything but letters and digits.
 --
 -- The page has three modes, cycled by screen button 4:
---   FACE  - native lines, gauges and meters over both displays, with the plug-in's animated motif on the right display;
+--   FACE  - native lines, gauges and meters over both displays, with the plug-in's static motif on the right display;
 --   PLAIN - the plug-in's name over nothing but the parameter bar;
 --   VU    - the plug-in's name over a large level meter, left display for the left channel and right for the right.
 --
@@ -84,13 +84,11 @@ local METER_COUNT = 36
 local METER_SPAN = RULE_W - METER_W
 local MOTIF_X = 0
 local MOTIF_STEPS = 24
-local MOTIF_CYCLE = 32
 local MOTIF_STEP_W = 14
 local MOTIF_TOP_Y = 51
 local MOTIF_BOTTOM_Y = 78
 local MOTIF_AMP = MOTIF_BOTTOM_Y - MOTIF_TOP_Y
 local MOTIF_LINE = 2
-local ANIM_TICKS = 6            -- 50 Hz controller timer: animate the motif at ~8.3 fps
 
 -- How fast a level bar falls, in normalised units per timer tick
 local LEVEL_FALL = 0.05
@@ -110,7 +108,7 @@ local SUBTITLES = {
     rumble = "FDN REVERB",
 }
 
--- 32 steps of the header motif; values are 0 (bottom) to 1 (top). The pattern scrolls one step per animation tick.
+-- 32 steps of the header motif; values are 0 (bottom) to 1 (top). FACE shows the first 24 steps on the right display.
 local MOTIF_PATTERNS = {
     afterglow = { 0, 0, .25, .25, .5, .5, .75, .75, .75, .5, .5, .25, .25, 0, 0, .25,
                   .25, .5, .5, .75, .75, .5, .5, .25, .25, 0, 0, .25, .25, .5, .5, .25 },
@@ -189,8 +187,7 @@ function PanelPage:__init(Controller)
     self.Meters = {}            -- per channel: 36 meter blocks and the number lit
     self.MotifHoriz = {}        -- horizontal motif segments
     self.MotifVert = {}         -- vertical connectors between motif steps
-    self.MotifY = {}            -- the y of each of the 32 motif steps, reused every frame
-    self.MotifPhase = 0
+    self.MotifY = {}            -- the y of each motif step
     self.Levels = { 0, 0 }      -- the level meter, left and right channel
     self.Peaks = { 0, 0 }       -- the peak bars of VU mode
     self.BarValues = {}         -- per progress bar, the value it shows now
@@ -268,7 +265,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- The native FACE: flat panels, rules, gauges, meters and the animated title motif. Every widget is a plain Label
+-- The native FACE: flat panels, rules, gauges, meters and the title motif. Every widget is a plain Label
 -- with a background colour or text; nothing in the face band is a bitmap.
 function PanelPage:setupFace()
 
@@ -425,8 +422,6 @@ function PanelPage:setPanel(Key)
     end
 
     self.Panel = Key
-    self.MotifPhase = 0
-    self.MotifDrawnPhase = nil
 
     if Key then
         for _, Widget in ipairs(self.FaceAccent) do
@@ -442,7 +437,7 @@ function PanelPage:setPanel(Key)
 
     self.FaceName:setText(Key and string.upper(Key) or "")
     self.FaceSubtitle:setText(Key and (SUBTITLES[Key] or "") or "")
-    self:guarded(function() self:updateMotif(true) end)
+    self:guarded(function() self:updateMotif() end)
 
 end
 
@@ -654,14 +649,10 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- Positions the 32-step header motif for the current phase; only changes widgets when they move
-function PanelPage:updateMotif(Force)
+-- Positions the static header motif
+function PanelPage:updateMotif()
 
     if self.Mode ~= "FACE" or not self.Panel then
-        return
-    end
-
-    if not Force and self.MotifDrawnPhase == self.MotifPhase then
         return
     end
 
@@ -670,32 +661,20 @@ function PanelPage:updateMotif(Force)
         return
     end
 
-    self.MotifDrawnPhase = self.MotifPhase
-
     for Step = 0, MOTIF_STEPS - 1 do
-        local Level = Pattern[(Step + self.MotifPhase) % MOTIF_CYCLE + 1]
+        local Level = Pattern[Step + 1]
         self.MotifY[Step] = math.floor(MOTIF_BOTTOM_Y - Level * MOTIF_AMP + 0.5)
     end
 
     for _, Item in ipairs(self.MotifHoriz) do
-        local Y = self.MotifY[Item.Index]
-        if Force or Item.Y ~= Y then
-            Item.Y = Y
-            Item.Widget:setPos(Item.X, Y)
-        end
+        Item.Widget:setPos(Item.X, self.MotifY[Item.Index])
     end
 
     for _, Item in ipairs(self.MotifVert) do
         local Y1 = self.MotifY[Item.Index - 1]
         local Y2 = self.MotifY[Item.Index]
-        local Y = math.min(Y1, Y2)
-        local Height = math.abs(Y2 - Y1) + MOTIF_LINE
-        if Force or Item.Y ~= Y or Item.Height ~= Height then
-            Item.Y = Y
-            Item.Height = Height
-            Item.Widget:setPos(Item.X, Y)
-            Item.Widget:setHeight(Height)
-        end
+        Item.Widget:setPos(Item.X, math.min(Y1, Y2))
+        Item.Widget:setHeight(math.abs(Y2 - Y1) + MOTIF_LINE)
     end
 
 end
@@ -832,11 +811,6 @@ function PanelPage:onControllerTimer()
         self:setPanel(Key)
         self:updateTitle()
         self:updateParameters()
-
-        if self.Mode == "FACE" and self.Panel and self.Ticks % ANIM_TICKS == 0 then
-            self.MotifPhase = (self.MotifPhase + 1) % MOTIF_CYCLE
-            self:updateMotif()
-        end
 
     end)
 
