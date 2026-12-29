@@ -9,7 +9,7 @@ Six small VST3 bundles for the Maschine+ (Intel Atom E3940, 3.7 GB RAM, no AVX):
 - **Pump** — tempo-synced ducking effect.
 - **Rumble** — small four-line FDN reverb with drive.
 
-The [`panel/`](panel/README.md) folder draws the Maschine+ PANEL pages and slot-stack icons for all six.
+The [`panel/`](panel/README.md) folder puts the Maschine+ PANEL page and the slot-stack icons on the unit for all six.
 
 The common VST helpers under `common/` and the build files under `cmake/`, `tools/`, and `tests/`
 come from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see `LICENSE.txt` and

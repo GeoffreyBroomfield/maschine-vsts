@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draw the Maschine+ panel pictures for the six custom VSTs.
+"""Draw the Maschine+ slot-stack icons for the six custom VSTs.
 
-Each panel is one 960 x 237 faceplate split into a left and right 480 x 237 display image,
-plus a 66 x (66 * 64) knob strip. The layout matches PanelPage.lua: four knobs per display
-at x = 60, 180, 300, 420, knob centre y = 124, labels at 176, value windows at y = 192.
+The PANEL page is drawn natively by PanelPage.lua; nothing here is shown on it. Each icon is a
+small faceplate cut from the 960 x 237 layout the panel used to be: four knobs per display at
+x = 60, 180, 300, 420, knob centre y = 124.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "pictures"
 FONTS = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
 S = 2  # supersampling for backgrounds
 
@@ -335,48 +334,44 @@ def make_base(spec):
     return finish_panel(spec)
 
 
-def render_knob_strip(path: Path, accent: str, body: str = "#242225"):
-    frame_out = Image.new("RGBA", (FRAME, FRAME * FRAMES), (0, 0, 0, 0))
+def render_knob_frame(accent: str, body: str, f: int) -> Image.Image:
     accent_rgb = hex_rgb(accent)
     body_rgb = hex_rgb(body)
     K = 4  # supersampling for the knob
-    for f in range(FRAMES):
-        img = Image.new("RGBA", (FRAME * K, FRAME * K), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        cx = cy = FRAME * K / 2
-        # skirt with knurl ticks
-        r = 28 * K
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=body_rgb + (255,))
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(70, 67, 64, 230), width=K)
-        for t in range(48):
-            a = math.radians(t * 360 / 48)
-            x0, y0 = cx + math.cos(a) * 23.5 * K, cy + math.sin(a) * 23.5 * K
-            x1, y1 = cx + math.cos(a) * 27.5 * K, cy + math.sin(a) * 27.5 * K
-            col = (84, 80, 76, 130) if t % 2 else (8, 8, 9, 150)
-            d.line([(x0, y0), (x1, y1)], fill=col, width=K)
-        # body and insert
-        r2 = 21.5 * K
-        d.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(13, 12, 12, 255), outline=(80, 76, 72, 200), width=K)
-        r3 = 17.5 * K
-        inset_dark = mix(accent_rgb, (0, 0, 0), 0.30)
-        inset_light = mix(accent_rgb, (255, 255, 255), 0.30)
-        d.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], fill=inset_dark + (255,))
-        d.ellipse([cx - r3 * 0.82, cy - r3 * 0.82, cx + r3 * 0.82, cy + r3 * 0.82], fill=accent_rgb + (255,))
-        d.ellipse([cx - r3 * 0.62, cy - r3 * 0.62, cx + r3 * 0.62, cy + r3 * 0.62], fill=inset_light + (255,))
-        d.ellipse([cx - r3 * 0.45, cy - r3 * 0.45, cx + r3 * 0.45, cy + r3 * 0.45], fill=accent_rgb + (255,))
-        d.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], outline=(0, 0, 0, 120), width=K)
-        # pointer
-        angle = math.radians(-135 + 270 * f / (FRAMES - 1))
-        p0 = (cx + math.cos(angle) * 7.0 * K, cy + math.sin(angle) * 7.0 * K)
-        p1 = (cx + math.cos(angle) * 25.5 * K, cy + math.sin(angle) * 25.5 * K)
-        d.line([(p0[0] + K, p0[1] + K), (p1[0] + K, p1[1] + K)], fill=(0, 0, 0, 150), width=3 * K)
-        d.line([p0, p1], fill=(246, 240, 226, 255), width=2 * K)
-        for p in (p0, p1):
-            rr = 1.1 * K
-            d.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=(246, 240, 226, 255))
-        small = img.resize((FRAME, FRAME), Image.Resampling.LANCZOS)
-        frame_out.paste(small, (0, f * FRAME))
-    frame_out.save(path)
+    img = Image.new("RGBA", (FRAME * K, FRAME * K), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = cy = FRAME * K / 2
+    # skirt with knurl ticks
+    r = 28 * K
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=body_rgb + (255,))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(70, 67, 64, 230), width=K)
+    for t in range(48):
+        a = math.radians(t * 360 / 48)
+        x0, y0 = cx + math.cos(a) * 23.5 * K, cy + math.sin(a) * 23.5 * K
+        x1, y1 = cx + math.cos(a) * 27.5 * K, cy + math.sin(a) * 27.5 * K
+        col = (84, 80, 76, 130) if t % 2 else (8, 8, 9, 150)
+        d.line([(x0, y0), (x1, y1)], fill=col, width=K)
+    # body and insert
+    r2 = 21.5 * K
+    d.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(13, 12, 12, 255), outline=(80, 76, 72, 200), width=K)
+    r3 = 17.5 * K
+    inset_dark = mix(accent_rgb, (0, 0, 0), 0.30)
+    inset_light = mix(accent_rgb, (255, 255, 255), 0.30)
+    d.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], fill=inset_dark + (255,))
+    d.ellipse([cx - r3 * 0.82, cy - r3 * 0.82, cx + r3 * 0.82, cy + r3 * 0.82], fill=accent_rgb + (255,))
+    d.ellipse([cx - r3 * 0.62, cy - r3 * 0.62, cx + r3 * 0.62, cy + r3 * 0.62], fill=inset_light + (255,))
+    d.ellipse([cx - r3 * 0.45, cy - r3 * 0.45, cx + r3 * 0.45, cy + r3 * 0.45], fill=accent_rgb + (255,))
+    d.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], outline=(0, 0, 0, 120), width=K)
+    # pointer
+    angle = math.radians(-135 + 270 * f / (FRAMES - 1))
+    p0 = (cx + math.cos(angle) * 7.0 * K, cy + math.sin(angle) * 7.0 * K)
+    p1 = (cx + math.cos(angle) * 25.5 * K, cy + math.sin(angle) * 25.5 * K)
+    d.line([(p0[0] + K, p0[1] + K), (p1[0] + K, p1[1] + K)], fill=(0, 0, 0, 150), width=3 * K)
+    d.line([p0, p1], fill=(246, 240, 226, 255), width=2 * K)
+    for p in (p0, p1):
+        rr = 1.1 * K
+        d.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=(246, 240, 226, 255))
+    return img.resize((FRAME, FRAME), Image.Resampling.LANCZOS)
 
 
 SPECS = {
@@ -435,14 +430,13 @@ DIRS = {
 }
 
 
-def make_icons(key: str, full: Image.Image) -> None:
+def make_icons(key: str, full: Image.Image, spec) -> None:
     """Slot-stack and browser icons, the sizes the Maschine overlay uses."""
     icon_dir = HERE / "icons" / DIRS[key]
     icon_dir.mkdir(parents=True, exist_ok=True)
     front = full.copy()
-    strip = Image.open(OUT / f"{key}-knob.png")
+    frame = render_knob_frame(spec["knob_accent"], spec["knob_body"], 32)
     for cx in COLS[:4]:
-        frame = strip.crop((0, 32 * FRAME, FRAME, 33 * FRAME))
         front.paste(frame, (cx - FRAME // 2, KNOB_Y - FRAME // 2), frame)
     left = front.crop((0, 0, 480, H))
     left.resize((134, 66), Image.Resampling.LANCZOS).save(icon_dir / "MST_artwork_v2.png")
@@ -451,15 +445,9 @@ def make_icons(key: str, full: Image.Image) -> None:
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     for key, spec in SPECS.items():
         full = make_base(spec)
-        left = full.crop((0, 0, 480, H))
-        right = full.crop((480, 0, 960, H))
-        left.save(OUT / f"{key}-background-left.png")
-        right.save(OUT / f"{key}-background-right.png")
-        render_knob_strip(OUT / f"{key}-knob.png", spec["knob_accent"], spec["knob_body"])
-        make_icons(key, full)
+        make_icons(key, full, spec)
         print("wrote", key, flush=True)
 
 

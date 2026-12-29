@@ -6,20 +6,18 @@
 
     python3 make_overlay.py <Built-in/version> <Custom/version>
 
-Writes PanelPage.lua, the stylesheet PanelPage.txt and the pictures, and patches three built-in files (taken from
-Custom if it already has them, else from Built-in):
+Writes PanelPage.lua and the stylesheet PanelPage.txt, and patches three built-in files (taken from Custom if it
+already has them, else from Built-in):
 
 - the controller registers the page on a page id that no page of Maschine+ uses;
 - the plug-in page (ControlPageMK3.lua) shows PANEL on button 4 for a plug-in that has a panel;
 - the skin's root imports the stylesheet.
 
-The pictures come from the folder `pictures` next to this script; panel_design.py draws them. Run the script again
-after each EXPORT of a new Maschine version. It needs Python 3 only.
-
-To add a panel, add an entry to PANELS and its pictures to `pictures`.
+The panel is native: PanelPage.lua draws the eight parameters of the plug-in page with Maschine's own parameter
+widgets (names, values and units from the plug-in), so it needs no pictures. To add a panel, add the plug-in's key
+to PANELS.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -27,31 +25,14 @@ if len(sys.argv) != 3:
     sys.exit(__doc__)
 here, builtin, custom = Path(__file__).resolve().parent, Path(sys.argv[1]), Path(sys.argv[2])
 
-FRAMES, FRAME = 64, 66      # frames of a knob strip, and the size of one frame in pixels
-PICTURES = "Maschine/HW/MH1071/Panel/"
 PAGES = "Scripts/Maschine/MaschineMH1071/Pages/"
 STYLES = "stylesheets/Maschine/HW/MaschineMH1071/"
 CONTROLLER = "Scripts/Maschine/MaschineMH1071/MaschineControllerMH1071.lua"
 CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 
-# The panels. The key is the plug-in's name as Maschine shows it, in lower case, letters and digits only.
-#   background: <name>-left.png and <name>-right.png, 480 x 237 each
-#   knobs:      the strip of each of the eight knobs, FRAMES frames of FRAME x FRAME pixels
-#   text:       the colour of the value texts
-PANELS = {
-    "afterglow": {"background": "afterglow-background", "knobs": ["afterglow-knob"] * 8,
-                  "text": "rgb(255, 210, 160)"},
-    "soulchords": {"background": "soulchords-background", "knobs": ["soulchords-knob"] * 8,
-                   "text": "rgb(186, 236, 224)"},
-    "darkpluck": {"background": "darkpluck-background", "knobs": ["darkpluck-knob"] * 8,
-                  "text": "rgb(160, 224, 255)"},
-    "lowend": {"background": "lowend-background", "knobs": ["lowend-knob"] * 8,
-               "text": "rgb(255, 190, 135)"},
-    "pump": {"background": "pump-background", "knobs": ["pump-knob"] * 8,
-             "text": "rgb(255, 178, 150)"},
-    "rumble": {"background": "rumble-background", "knobs": ["rumble-knob"] * 8,
-               "text": "rgb(155, 240, 221)"},
-}
+# The plug-ins that have a panel. The key is the plug-in's name as Maschine shows it, in lower case, letters and
+# digits only. PanelPage.lua looks the key up in the stylesheet's Bar#PanelTable (property panel-<key>).
+PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble"]
 
 # Page ids that exist in Maschine and that no page of Maschine+ uses. The first one that the controller script does
 # not register yet is taken, so the PANEL page works next to other added pages.
@@ -79,7 +60,7 @@ def patch(name, edits):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# The page, its stylesheet and its pictures
+# The page and its stylesheet
 
 write(PAGES + "PanelPage.lua", (here / "PanelPage.lua").read_text(encoding="utf-8"))
 
@@ -89,34 +70,28 @@ css = ["// SPDX-License-Identifier: MIT", "// Copyright (c) 2026 inMusic NI GmbH
        "// The plug-ins that have a panel: one property panel-<key> each. The key is the plug-in's name in lower case,",
        "// letters and digits only. PanelPage.lua reads this table. A plug-in has a panel if its property exists and is not \"no\".",
        "Bar#PanelTable", "{", "    width: 0;", "    height: 0;"]
-css += [f'    panel-{key}: url("{PICTURES}{panel["background"]}-left.png");' for key, panel in PANELS.items()]
-css += ["}", "",
-        "Label.PanelBackground", "{", "    width: 480;", "    height: 237;", "}", "",
-        "Label.PanelKnob", "{", f"    width: {FRAME};", f"    height: {FRAME};", "}", "",
-        "Label.PanelValue", "{", "    width: 80;", "    height: 24;", "    font-name: $fontPragmatica;",
-        "    font-size: 15;", "    foreground-color: rgb(255, 255, 255);", "    horizontal-alignment: center;",
-        "    vertical-alignment: center;", "}", ""]
-pictures = set()
-for key, panel in PANELS.items():
+for key in PANELS:
     if not re.fullmatch(r"[a-z][a-z0-9]*", key):
         sys.exit(f"{key}: a panel key starts with a letter and has lower-case letters and digits only")
-    for side in ("Left", "Right"):
-        file = f"{panel['background']}-{side.lower()}.png"
-        pictures.add(file)
-        css += [f"Label#PanelBackground{side}[panel={key}]", "{", f'    image: url("{PICTURES}{file}");', "}", ""]
-    for index, strip in enumerate(panel["knobs"], 1):
-        pictures.add(strip + ".png")
-        # no animation-index here: a rule this specific would win over the [frame=...] rules below
-        css += [f"Label#PanelKnob{index}[panel={key}]", "{", f'    image: url("{PICTURES}{strip}.png");',
-                f"    animations: {FRAMES};", "}", ""]
-    css += [f"Label.PanelValue[panel={key}] {{ foreground-color: {panel['text']}; }}", ""]
-css += ["// One rule per frame. Attribute values must be identifiers, hence f0 .. f63."]
-css += [f"Label.PanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
+    css.append(f"    panel-{key}: yes;")
+css += ["}", "",
+        "// Background of the display area above the parameter bar",
+        "Bar#PanelPageScreenLeft Bar.StudioDisplay,",
+        "Bar#PanelPageScreenRight Bar.StudioDisplay",
+        "{",
+        "    background-color: $colorStandardBGColor;",
+        "    outer-margin-top: 1;",
+        "}", "",
+        "// The plug-in name over the parameter bar on the left display",
+        "Bar#PanelPageScreenLeft MultilineLabel#PanelTitle",
+        "{",
+        "    font-name: $fontPragmatica;",
+        "    font-size: 30;",
+        "    foreground-color: $colorWhite;",
+        "    horizontal-alignment: center;",
+        "    vertical-alignment: center;",
+        "}", ""]
 write(STYLES + "PanelPage.txt", "\n".join(css) + "\n")
-
-(custom / "pictures" / PICTURES).mkdir(parents=True, exist_ok=True)
-for file in sorted(pictures):
-    shutil.copy(here / "pictures" / file, custom / "pictures" / PICTURES / file)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Controller: register the page
