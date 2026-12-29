@@ -17,6 +17,24 @@ enum Param : Steinberg::Vst::ParamID {
     kChorus,
     kWave,
     kLevel,
+    // Page 2: seedy / tape / space-fit controls
+    kDrive,
+    kDrift,
+    kResonance,
+    kHighpass,
+    kTilt,
+    kCrush,
+    kSpread,
+    kRate,
+    // Page 3: motion, expression and voicing
+    kFilterEg,
+    kEgAttack,
+    kEgDecay,
+    kKeytrack,
+    kVelSens,
+    kGlide,
+    kAgeDrop,
+    kSubTrim,
     kNumParams
 };
 
@@ -34,6 +52,22 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Chorus"), STR16("Chorus"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.40},
     {STR16("Wave"), STR16("Wave"), STR16(""), Scale::Linear, Display::Choice, 0.0, 6.0, 0.0, kWaveLabels, 7},
     {STR16("Level"), STR16("Level"), STR16("dB"), Scale::Squared, Display::Decibels, 0.0, 1.0, 0.75},
+    {STR16("Drive"), STR16("Drive"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Drift"), STR16("Drift"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Resonance"), STR16("Reso"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.275},
+    {STR16("Highpass"), STR16("Highpass"), STR16(""), Scale::Exponential, Display::Frequency, 20.0, 600.0, 20.0},
+    {STR16("Tilt"), STR16("Tilt"), STR16("%"), Scale::Linear, Display::Percent, -1.0, 1.0, 0.0},
+    {STR16("Crush"), STR16("Crush"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Spread"), STR16("Spread"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 1.0},
+    {STR16("Rate"), STR16("Rate"), STR16(""), Scale::Exponential, Display::Frequency, 0.05, 4.0, 0.12},
+    {STR16("Filter EG"), STR16("Filt EG"), STR16("%"), Scale::Linear, Display::Percent, -1.0, 1.0, 0.0},
+    {STR16("EG Attack"), STR16("EG Atk"), STR16(""), Scale::Exponential, Display::Time, 0.01, 4.0, 0.35},
+    {STR16("EG Decay"), STR16("EG Dcy"), STR16(""), Scale::Exponential, Display::Time, 0.05, 6.0, 1.2},
+    {STR16("Keytrack"), STR16("Keytrack"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Vel Sens"), STR16("Vel Sens"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 1.0},
+    {STR16("Glide"), STR16("Glide"), STR16(""), Scale::Linear, Display::Milliseconds, 0.0, 400.0, 0.0},
+    {STR16("Age / Drop"), STR16("Age"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Sub Trim"), STR16("Sub Trim"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.5},
 }};
 
 } // namespace afterglow

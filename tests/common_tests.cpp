@@ -56,12 +56,16 @@ void testParamTable()
     const vst::ParamSpec percent = {STR16("P"), STR16("P"), STR16("%"), Scale::Linear, Display::Percent, 0, 1, 0.5};
     const vst::ParamSpec hertz = {STR16("F"), STR16("F"), STR16(""), Scale::Exponential, Display::Frequency,
                                   20, 20000, 1000};
+    const vst::ParamSpec lfo = {STR16("L"), STR16("L"), STR16(""), Scale::Exponential, Display::Frequency,
+                                0.05, 4, 0.12};
     const vst::ParamSpec time = {STR16("T"), STR16("T"), STR16(""), Scale::Exponential, Display::Time, 0.001, 5, 0.1};
     const vst::ParamSpec gain = {STR16("G"), STR16("G"), STR16("dB"), Scale::Squared, Display::Decibels, 0, 1, 0.5};
 
     CHECK(format(percent, 0.35) == "35 %");
     CHECK(format(hertz, 250) == "250 Hz");
     CHECK(format(hertz, 1200) == "1.2 kHz");
+    CHECK(format(lfo, 0.12) == "0.12 Hz");
+    CHECK(format(lfo, 4.0) == "4.00 Hz");
     // The boundary between the two units must not print "1000 Hz".
     CHECK(format(hertz, 999.7) == "1.0 kHz");
     const vst::ParamSpec millis = {STR16("M"), STR16("M"), STR16("ms"), Scale::Exponential, Display::Milliseconds,

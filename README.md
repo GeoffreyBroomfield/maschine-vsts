@@ -20,20 +20,39 @@ table are this repository's own.
 
 ### Afterglow — instrument, 6 voices
 
-A two-oscillator pad. Each voice passes a ladder filter that a slow LFO sweeps when Movement is up, the two
-oscillators are detuned, and a chorus sits across the output. The Wave selector picks the pair of waves. No
-reverb or noise layer: pair it with Rumble for space and LowEnd for sub.
+A two-oscillator pad. Each voice passes a high-pass, an optional drive stage and its own ladder filter; a slow LFO
+sweeps the cutoff when Movement is up, the two oscillators are detuned, and a chorus sits across the output. The
+Wave selector picks the pair of waves. Page 2 adds the seedy/tape controls; page 3 adds the filter envelope, glide
+and expression controls. No reverb or noise layer: pair it with Rumble for space and LowEnd for sub. The new
+controls were appended as parameter ids 8–23, so an older project or preset loads with the original eight values
+and the new controls at their defaults.
 
-| Parameter | Range | Default |
-| --- | --- | --- |
-| Attack | 0.05 – 4.0 s | 1.2 s |
-| Release | 0.1 – 8.0 s | 2.5 s |
-| Cutoff | 100 Hz – 12 kHz | 1.4 kHz |
-| Movement | 0 – 100 % | 45 % |
-| Detune | 0 – 100 % | 30 % |
-| Chorus | 0 – 100 % | 40 % |
-| Wave | Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri | Saw+Saw |
-| Level | 0 – 1 gain, shown in dB | 0.75 |
+| Page | Parameter | Range | Default |
+| --- | --- | --- | --- |
+| 1 | Attack | 0.05 – 4.0 s | 1.2 s |
+| 1 | Release | 0.1 – 8.0 s | 2.5 s |
+| 1 | Cutoff | 100 Hz – 12 kHz | 1.4 kHz |
+| 1 | Movement | 0 – 100 % | 45 % |
+| 1 | Detune | 0 – 100 % | 30 % |
+| 1 | Chorus | 0 – 100 % | 40 % |
+| 1 | Wave | Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri | Saw+Saw |
+| 1 | Level | 0 – 1 gain, shown in dB | 0.75 |
+| 2 | Drive | 0 – 100 % | 0 % |
+| 2 | Drift | 0 – 100 % | 0 % |
+| 2 | Resonance | 0 – 100 % | 28 % |
+| 2 | Highpass | 20 – 600 Hz | 20 Hz |
+| 2 | Tilt | −100 – +100 % | 0 % |
+| 2 | Crush | 0 – 100 % | 0 % |
+| 2 | Spread | 0 – 100 % | 100 % |
+| 2 | Rate | 0.05 – 4.0 Hz | 0.12 Hz |
+| 3 | Filter EG | −100 – +100 % | 0 % |
+| 3 | EG Attack | 0.01 – 4.0 s | 350 ms |
+| 3 | EG Decay | 0.05 – 6.0 s | 1.2 s |
+| 3 | Keytrack | 0 – 100 % | 0 % |
+| 3 | Vel Sens | 0 – 100 % | 100 % |
+| 3 | Glide | 0 – 400 ms | 0 ms |
+| 3 | Age / Drop | 0 – 100 % | 0 % |
+| 3 | Sub Trim | 0 – 100 % | 50 % |
 
 ### SoulChords — instrument, 16 voices
 

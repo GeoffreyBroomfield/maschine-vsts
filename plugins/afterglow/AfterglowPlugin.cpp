@@ -80,6 +80,22 @@ public:
         settings.chorus = static_cast<float>(plain(kChorus));
         settings.wave = static_cast<float>(plain(kWave));
         settings.level = static_cast<float>(plain(kLevel));
+        settings.drive = static_cast<float>(plain(kDrive));
+        settings.drift = static_cast<float>(plain(kDrift));
+        settings.resonance = static_cast<float>(plain(kResonance));
+        settings.highpassHz = static_cast<float>(plain(kHighpass));
+        settings.tilt = static_cast<float>(plain(kTilt));
+        settings.crush = static_cast<float>(plain(kCrush));
+        settings.spread = static_cast<float>(plain(kSpread));
+        settings.rateHz = static_cast<float>(plain(kRate));
+        settings.filterEg = static_cast<float>(plain(kFilterEg));
+        settings.egAttackSeconds = static_cast<float>(plain(kEgAttack));
+        settings.egDecaySeconds = static_cast<float>(plain(kEgDecay));
+        settings.keytrack = static_cast<float>(plain(kKeytrack));
+        settings.velocitySensitivity = static_cast<float>(plain(kVelSens));
+        settings.glideSeconds = static_cast<float>(plain(kGlide) / 1000.0);
+        settings.ageDrop = static_cast<float>(plain(kAgeDrop));
+        settings.subTrim = static_cast<float>(plain(kSubTrim));
         engine_.setSettings(settings);
 
         float *left = data.outputs[0].channelBuffers32[0];

@@ -39,8 +39,11 @@ void formatValue(const ParamSpec &spec, double normalized, char *text, size_t si
     switch (spec.display) {
     case Display::Percent: snprintf(text, size, "%.0f %%", plain * 100.0); break;
     case Display::Frequency:
+        // Two decimals below 10 Hz, so slow LFO rates do not read "0 Hz".
+        if (plain < 9.995)
+            snprintf(text, size, "%.2f Hz", plain);
         // Round first, so that 999.6 Hz reads "1.0 kHz" and not "1000 Hz".
-        if (std::round(plain) < 1000.0)
+        else if (std::round(plain) < 1000.0)
             snprintf(text, size, "%.0f Hz", plain);
         else
             snprintf(text, size, "%.1f kHz", plain / 1000.0);

@@ -3,6 +3,8 @@
 #include "dsp/DelayLine.h"
 #include "dsp/Envelope.h"
 #include "dsp/LadderFilter.h"
+#include "dsp/OnePole.h"
+#include "dsp/SlowRandom.h"
 #include "dsp/Smoother.h"
 
 #include <array>
@@ -23,6 +25,24 @@ struct Settings
     float chorus = 0.40f;
     float wave = 0.f;
     float level = 0.75f;
+
+    float drive = 0.f;
+    float drift = 0.f;
+    float resonance = 0.275f;
+    float highpassHz = 20.f;
+    float tilt = 0.f;
+    float crush = 0.f;
+    float spread = 1.f;
+    float rateHz = 0.12f;
+
+    float filterEg = 0.f;
+    float egAttackSeconds = 0.35f;
+    float egDecaySeconds = 1.2f;
+    float keytrack = 0.f;
+    float velocitySensitivity = 1.f;
+    float glideSeconds = 0.f;
+    float ageDrop = 0.f;
+    float subTrim = 0.5f;
 };
 
 class Engine
@@ -43,13 +63,26 @@ private:
         int noteId = -1;
         uint64_t serial = 0;
         float velocity = 0.f;
+        float velocityGain = 1.f;
         float panL = 0.7f;
         float panR = 0.7f;
+        float currentPitch = -1.f;
         float inc1 = 0.f;
         float inc2 = 0.f;
         float phase1 = 0.f;
         float phase2 = 0.f;
+        float filterEnv = 0.f;
+        int filterStage = 2;   // 0 attack, 1 decay, 2 done
+        float ageGain = 1.f;
+        float crushHold = 0.f;
+        int crushCount = 0;
         lab::dsp::Adsr env;
+        lab::dsp::OnePole highpass;
+        lab::dsp::LadderFilter<float> filter;
+        lab::dsp::LadderCoefs ladder;
+        float ladderMakeup = 1.f;
+        lab::dsp::SlowRandom driftRandom;
+        lab::dsp::SlowRandom ageRandom;
 
         bool active() const { return !env.idle(); }
         float level() const { return env.level(); }
@@ -68,14 +101,29 @@ private:
 
     Settings settings_;
     lab::dsp::Adsr::Coefs envelope_;
+    float filterAttack_ = 1.f;
+    float filterDecay_ = 1.f;
+
     lab::dsp::Smoother cutoffOctaves_;
     lab::dsp::Smoother movement_;
     lab::dsp::Smoother detune_;
     lab::dsp::Smoother chorus_;
     lab::dsp::Smoother level_;
+    lab::dsp::Smoother drive_;
+    lab::dsp::Smoother drift_;
+    lab::dsp::Smoother resonance_;
+    lab::dsp::Smoother highpassOctaves_;
+    lab::dsp::Smoother tilt_;
+    lab::dsp::Smoother crush_;
+    lab::dsp::Smoother spread_;
+    lab::dsp::Smoother rate_;
+    lab::dsp::Smoother filterEg_;
+    lab::dsp::Smoother keytrack_;
+    lab::dsp::Smoother velSens_;
+    lab::dsp::Smoother ageDrop_;
+    lab::dsp::Smoother subTrim_;
 
     float lfoPhase_ = 0.f;
-    float lfoRate_ = 0.12f;
     float chorusPhase_ = 0.f;
     float lastCutoffOctaves_ = 8.f;
     float lastMovement_ = 0.f;
@@ -83,12 +131,32 @@ private:
     float lastChorus_ = 0.f;
     int lastWave_ = 0;
     float lastLevel_ = 0.75f;
+    float lastDrive_ = 0.f;
+    float lastDrift_ = 0.f;
+    float lastResonance_ = 0.275f;
+    float lastHighpassHz_ = 20.f;
+    float lastTilt_ = 0.f;
+    float lastCrush_ = 0.f;
+    float lastSpread_ = 1.f;
+    float lastRate_ = 0.12f;
+    float lastFilterEg_ = 0.f;
+    float lastKeytrack_ = 0.f;
+    float lastVelSens_ = 1.f;
+    float lastAgeDrop_ = 0.f;
+    float lastSubTrim_ = 0.5f;
+
+    bool driveActive_ = false;
+    float driveGain_ = 1.f;
+    float driveComp_ = 1.f;
+    bool crushActive_ = false;
+    int crushHoldSamples_ = 1;
+    float crushLevels_ = 32768.f;
 
     std::array<Voice, kNumVoices> voices_;
-    lab::dsp::LadderFilter<float> filterLeft_;
-    lab::dsp::LadderFilter<float> filterRight_;
     lab::dsp::DelayLine chorusLeft_;
     lab::dsp::DelayLine chorusRight_;
+    lab::dsp::OnePole tiltLeft_;
+    lab::dsp::OnePole tiltRight_;
 };
 
 } // namespace afterglow
