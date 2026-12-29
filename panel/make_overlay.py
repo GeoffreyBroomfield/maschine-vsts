@@ -113,19 +113,22 @@ css += [
     "Label.PanelStripe", "{", "    width: 3;", "    height: 35;", "}", "",
     "Label.PanelGaugeZero", "{", "    width: 26;", "    height: 1;", "}", "",
     "Label.PanelGaugeMark", "{", "    width: 3;", "    height: 3;", "}", "",
-    "Label.PanelMotifH", "{", "    width: 15;", "    height: 2;", "}", "",
-    "Label.PanelMotifV", "{", "    width: 2;", "    height: 2;", "}", "",
+    "Label.PanelMotifH", "{", "    width: 2;", "    height: 2;", "}", "",
 ]
+for height in range(2, 15):
+    css += [f"Label.PanelMotifV{height}", "{", "    width: 2;", f"    height: {height};", "}", ""]
 for key in PANELS:
     accent = ACCENTS[key]
-    css += [f"Label.PanelStripe[panel={key}],",
-            f"Label.PanelGaugeZero[panel={key}],",
-            f"Label.PanelGaugeMark[panel={key}],",
-            f"Label.PanelMotifH[panel={key}],",
-            f"Label.PanelMotifV[panel={key}],",
-            f"Label.PanelSegmentOn[panel={key}],",
-            f"Label.PanelMeterOn[panel={key}]",
-            "{", f"    background-color: {accent};", "}", "",
+    selectors = [
+        f"Label.PanelStripe[panel={key}]",
+        f"Label.PanelGaugeZero[panel={key}]",
+        f"Label.PanelGaugeMark[panel={key}]",
+        f"Label.PanelMotifH[panel={key}]",
+        f"Label.PanelSegmentOn[panel={key}]",
+        f"Label.PanelMeterOn[panel={key}]",
+    ] + [f"Label.PanelMotifV{height}[panel={key}]" for height in range(2, 15)]
+    css += [line + ("," if i < len(selectors) - 1 else "") for i, line in enumerate(selectors)]
+    css += ["{", f"    background-color: {accent};", "}", "",
             f"Label.PanelFaceSubtitle[panel={key}]", "{", f"    foreground-color: {accent};", "}", ""]
 
 # The face title, subtitle and brand line.

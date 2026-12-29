@@ -83,12 +83,14 @@ local METER_W = 8
 local METER_COUNT = 36
 local METER_SPAN = RULE_W - METER_W
 local MOTIF_X = 0
-local MOTIF_STEPS = 24
-local MOTIF_STEP_W = 14
+local MOTIF_WIDTH = 336
+local MOTIF_SEGMENTS = 168       -- 2 px per segment; the cosine-interpolated curve is smooth at 1:1
+local MOTIF_SEGMENT_W = MOTIF_WIDTH / MOTIF_SEGMENTS
 local MOTIF_TOP_Y = 51
 local MOTIF_BOTTOM_Y = 78
 local MOTIF_AMP = MOTIF_BOTTOM_Y - MOTIF_TOP_Y
 local MOTIF_LINE = 2
+local MOTIF_V_MAX = 14          -- tallest vertical connector style class
 
 -- How fast a level bar falls, in normalised units per timer tick
 local LEVEL_FALL = 0.05
@@ -108,7 +110,7 @@ local SUBTITLES = {
     rumble = "FDN REVERB",
 }
 
--- 32 steps of the header motif; values are 0 (bottom) to 1 (top). FACE shows the first 24 steps on the right display.
+-- 32 control points of the header motif; values are 0 (bottom) to 1 (top). The curve is cosine-interpolated between them.
 local MOTIF_PATTERNS = {
     afterglow = { 0, 0, .25, .25, .5, .5, .75, .75, .75, .5, .5, .25, .25, 0, 0, .25,
                   .25, .5, .5, .75, .75, .5, .5, .25, .25, 0, 0, .25, .25, .5, .5, .25 },
@@ -186,8 +188,8 @@ function PanelPage:__init(Controller)
     self.Gauges = {}            -- per column: frame, segments, marker, zero line and the value shown
     self.Meters = {}            -- per channel: 36 meter blocks and the number lit
     self.MotifHoriz = {}        -- horizontal motif segments
-    self.MotifVert = {}         -- vertical connectors between motif steps
-    self.MotifY = {}            -- the y of each motif step
+    self.MotifVert = {}         -- vertical connectors between motif segments
+    self.MotifY = {}            -- the y of each motif sample
     self.Levels = { 0, 0 }      -- the level meter, left and right channel
     self.Peaks = { 0, 0 }       -- the peak bars of VU mode
     self.BarValues = {}         -- per progress bar, the value it shows now
@@ -338,19 +340,19 @@ function PanelPage:setupFace()
         self.Meters[Channel] = Meter
     end
 
-    for Step = 0, MOTIF_STEPS - 1 do
-        local X = MOTIF_X + Step * MOTIF_STEP_W
-        local Widget = self:addFaceLabel(Right, "PanelMotifH"..Step, "PanelMotifH",
-            X, MOTIF_BOTTOM_Y, MOTIF_STEP_W, MOTIF_LINE)
+    for Index = 0, MOTIF_SEGMENTS - 1 do
+        local X = MOTIF_X + Index * MOTIF_SEGMENT_W
+        local Widget = self:addFaceLabel(Right, "PanelMotifH"..Index, "PanelMotifH",
+            X, MOTIF_BOTTOM_Y, MOTIF_SEGMENT_W, MOTIF_LINE)
         self:addFaceAccent(Widget)
-        self.MotifHoriz[#self.MotifHoriz + 1] = { Index = Step, X = X, Widget = Widget }
+        self.MotifHoriz[#self.MotifHoriz + 1] = { Index = Index, X = X, Widget = Widget }
     end
-    for Step = 1, MOTIF_STEPS - 1 do
-        local X = MOTIF_X + Step * MOTIF_STEP_W
-        local Widget = self:addFaceLabel(Right, "PanelMotifV"..Step, "PanelMotifV",
+    for Index = 1, MOTIF_SEGMENTS - 1 do
+        local X = MOTIF_X + Index * MOTIF_SEGMENT_W
+        local Widget = self:addFaceLabel(Right, "PanelMotifV"..Index, "PanelMotifV2",
             X, MOTIF_BOTTOM_Y, MOTIF_LINE, MOTIF_LINE)
         self:addFaceAccent(Widget)
-        self.MotifVert[#self.MotifVert + 1] = { Index = Step, X = X, Widget = Widget }
+        self.MotifVert[#self.MotifVert + 1] = { Index = Index, X = X, Height = 2, Widget = Widget }
     end
 
 end
@@ -649,7 +651,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- Positions the static header motif
+-- Positions the static header motif; control points are cosine-interpolated into a smooth curve
 function PanelPage:updateMotif()
 
     if self.Mode ~= "FACE" or not self.Panel then
@@ -661,9 +663,16 @@ function PanelPage:updateMotif()
         return
     end
 
-    for Step = 0, MOTIF_STEPS - 1 do
-        local Level = Pattern[Step + 1]
-        self.MotifY[Step] = math.floor(MOTIF_BOTTOM_Y - Level * MOTIF_AMP + 0.5)
+    local Count = #Pattern
+    for Index = 0, MOTIF_SEGMENTS - 1 do
+        local U = (Index + 0.5) / MOTIF_SEGMENTS * (Count - 1)
+        local Low = math.floor(U)
+        local Frac = U - Low
+        local A = Pattern[Low + 1]
+        local B = Pattern[math.min(Low + 2, Count)]
+        local Smooth = 0.5 - 0.5 * math.cos(math.pi * Frac)
+        local Level = A + (B - A) * Smooth
+        self.MotifY[Index] = math.floor(MOTIF_BOTTOM_Y - Level * MOTIF_AMP + 0.5)
     end
 
     for _, Item in ipairs(self.MotifHoriz) do
@@ -673,8 +682,12 @@ function PanelPage:updateMotif()
     for _, Item in ipairs(self.MotifVert) do
         local Y1 = self.MotifY[Item.Index - 1]
         local Y2 = self.MotifY[Item.Index]
+        local Height = math.min(MOTIF_V_MAX, math.max(MOTIF_LINE, math.abs(Y2 - Y1) + MOTIF_LINE))
+        if Item.Height ~= Height then
+            Item.Height = Height
+            Item.Widget:style("", "PanelMotifV"..Height)
+        end
         Item.Widget:setPos(Item.X, math.min(Y1, Y2))
-        Item.Widget:setHeight(math.abs(Y2 - Y1) + MOTIF_LINE)
     end
 
 end
