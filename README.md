@@ -75,12 +75,21 @@ decaying tail.
 
 ### LowEnd — instrument, one voice, three parameter pages
 
-A monophonic bass engine in three modes: Tech Bass (two saws and a quiet octave), 808 (a sine body with
-harmonics and a pitch drop on every note) and Reese (detuned saw pair and an octave). Two sine subs — Sub at the
-note's pitch, Sub 2 an octave below — add the low end, Click is a short noise transient into the drive stage, and
-a ladder filter with drive and output soft clip finishes the voice. One voice, no polyphony control: a new note
-retriggers it and cuts the previous note — envelope, filter and oscillators restart behind a two-millisecond
-fade, like a sampler's "Cut itself" option. The output is the same on both channels.
+A monophonic bass engine in five modes: Tech Bass (two saws and a quiet octave), 808 (a sine body with
+harmonics and a pitch drop on every note), Reese (detuned saw pair and an octave), Donk (a sine body with a
+triangle overbite, a pitch snap on the transient and a cutoff that tracks the keyboard) and Growl (a tight saw
+pair pushing an FM carrier, a sweep LFO on the cutoff and a clean sub anchor under the filter). Two sine subs —
+Sub at the note's pitch, Sub 2 an octave below — add the low end, Click is a short noise transient into the drive
+stage, and a ladder filter with drive and output soft clip finishes the voice. One voice, no polyphony control: a
+new note retriggers it and cuts the previous note — envelope, filter and oscillators restart behind a
+two-millisecond fade, like a sampler's "Cut itself" option. The output is the same on both channels.
+
+The last four controls on page 3 belong to the two later modes and do nothing in Tech Bass, 808 and Reese. In
+Donk, Mode Mod is the depth of the pitch snap, Formant picks the overbite's octave between +12 and +24
+semitones, and Fold mixes a resonant peak in beside the ladder. In Growl, Mode Mod is the sweep LFO's rate
+(0.25 Hz to 12 Hz), Formant sets the FM ratio from 1.5:1 to 3.5:1 and moves the notch, Fold mixes in a wavefold
+and the notch, and Sub Split blends the clean sub anchor under the filtered voice. Sub Split does nothing
+outside Growl — the other modes keep their sub in the voice.
 
 The ADSR envelope is the VCA. Filter EG and Pitch EG are bipolar: a positive value opens cutoff or pitch and
 decays back to the base, a negative value closes them first and decays to the base. Pitch Vel and Filter EG Vel
@@ -88,7 +97,7 @@ scale the two envelopes by velocity. Pitch EG is in semitones (±24).
 
 | Page | Parameter | Range | Default |
 | --- | --- | --- | --- |
-| 1 | Mode | Tech Bass, 808, Reese | Tech Bass |
+| 1 | Mode | Tech Bass, 808, Reese, Donk, Growl | Tech Bass |
 | 1 | Cutoff | 60 Hz – 6 kHz | 400 Hz |
 | 1 | Attack | 1 ms – 2 s | 4 ms |
 | 1 | Decay | 20 ms – 3 s | 350 ms |
@@ -108,6 +117,10 @@ scale the two envelopes by velocity. Pitch EG is in semitones (±24).
 | 3 | Pitch Decay | 1 ms – 1 s | 60 ms |
 | 3 | Pitch Vel | 0 – 100 % | 50 % |
 | 3 | Filter EG Vel | 0 – 100 % | 50 % |
+| 3 | Mode Mod | 0 – 100 % | 0 % |
+| 3 | Formant | 0 – 100 % | 0 % |
+| 3 | Fold | 0 – 100 % | 0 % |
+| 3 | Sub Split | 0 – 100 % | 100 % |
 
 ### Pump — effect
 
@@ -279,10 +292,19 @@ overlay. [panel/README.md](panel/README.md) has the details.
   presets and automation refer to parameters by that id: append rows, never reorder or remove them.
 - **State is versioned.** A plug-in writes a magic (four letters, e.g. `LOWE`), a version and its parameter
   values keyed by id. Unknown ids are skipped and missing ones keep their defaults, so adding a parameter does not
-  need a version bump; a version changes only when a stored value changes meaning. LowEnd is on version 6 and
-  still loads version 4 and 5 states (version 6 made its two envelope amounts bipolar).
+  need a version bump; a version changes only when a stored value changes meaning. LowEnd is on version 7 and
+  still loads versions 4 to 6: version 6 made its two envelope amounts bipolar, and version 7 widened Mode from
+  three choices to five, so an older state's Mode is put back on the choice it was — Tech Bass, 808 or Reese —
+  and the four controls added to page 3 come up at their neutral defaults.
 - **LowEnd is one voice.** A new note retriggers the voice and cuts the previous note — envelope, filter and
   oscillators restart behind a 2 ms fade, like a sampler's "Cut itself".
+- **Presets are Maschine's.** There is no program list in the plug-in. A saved project and a saved sound both
+  carry the state above, so a sound saved from the unit's SAVE AS page (Shift and button 4 on the Control page)
+  recalls every value, the four page 3 controls included.
+- **A sound keeps the parameter layout it was saved with.** Maschine takes a slot's parameter list from the
+  project it lives in, so a LowEnd slot saved before the four page 3 controls existed shows its 20 parameters
+  and leaves the new four hidden until the plug-in is removed and added again. Mode still offers Donk and Growl
+  in that slot, and the old settings survive the version 7 migration.
 - **Pump reads the host.** Its ducking phase comes from the host's project time, falling back to the host tempo
   and then to 120 BPM.
 - **32-bit samples.** The plug-ins announce `kSample32` only. Instruments accept no audio input; the two effects

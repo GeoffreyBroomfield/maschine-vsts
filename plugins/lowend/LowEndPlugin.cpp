@@ -9,6 +9,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -20,7 +21,7 @@ constexpr const char *kVendor = "Geoffrey Broomfield";
 constexpr const char *kName = "LowEnd";
 
 constexpr uint32_t kStateMagic = lab::vst::stateMagic('L', 'O', 'W', 'E');
-constexpr uint32_t kStateVersion = 6;
+constexpr uint32_t kStateVersion = 7;
 
 class Plugin : public lab::vst::ParamEffect
 {
@@ -92,6 +93,10 @@ public:
         settings.pitchDecaySeconds = static_cast<float>(plain(kPitchDecay));
         settings.pitchVel = static_cast<float>(plain(kPitchVel));
         settings.filterEgVel = static_cast<float>(plain(kFilterEgVel));
+        settings.modeMod = static_cast<float>(plain(kModeMod));
+        settings.formant = static_cast<float>(plain(kFormant));
+        settings.fold = static_cast<float>(plain(kFold));
+        settings.subSplit = static_cast<float>(plain(kSubSplit));
         engine_.setSettings(settings);
 
         float *left = data.outputs[0].channelBuffers32[0];
@@ -137,6 +142,13 @@ private:
             values[kFilterEg] = values[kFilterEg] * 0.5 + 0.5;
             if (fromVersion >= 5)
                 values[kPitchEg] = values[kPitchEg] * 0.5 + 0.5;
+        }
+        // v7 added Donk and Growl at the end of the Mode choices, so Mode went from a range of
+        // two steps to four. Put an old Mode on the new range as the choice it was: Tech Bass,
+        // 808 or Reese rather than the two steps it would otherwise land on.
+        if (fromVersion < 7) {
+            const double choice = std::clamp(std::round(values[kMode] * 2.0), 0.0, 2.0);
+            values[kMode] = choice / 4.0;
         }
         return true;
     }

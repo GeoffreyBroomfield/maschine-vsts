@@ -19,6 +19,29 @@ constexpr float kReeseDetuneCents = 9.f;
 constexpr float kPitchDropAmount = 0.85f;
 constexpr float kTwoPi = 2.f * lab::dsp::kPi;
 
+// Donk: a pitch snap on the transient, key tracking on the cutoff, and a resonant peak that
+// Fold mixes in beside the ladder.
+constexpr float kDonkPitchSnap = 0.85f;
+constexpr float kDonkKeyTrack = 0.75f;
+constexpr float kDonkOverbite = 0.62f;
+constexpr float kDonkRingResonance = 5.f;
+constexpr float kDonkRingMix = 0.85f;
+
+// Growl: a tight detuned pair, FM at a Moveable ratio, a sweep LFO in octaves and the vowel
+// notch's Q.
+constexpr float kGrowlDetuneCents = 5.f;
+constexpr float kGrowlLfoMinHz = 0.25f;
+constexpr float kGrowlLfoMaxHz = 12.f;
+constexpr float kGrowlLfoOctaves = 1.0f;
+constexpr float kGrowlVowelResonance = 2.2f;
+
+// A triangle with the same phase convention as the saws: -1 at phase 0, +1 at half.
+float triangle(float phase)
+{
+    phase -= std::floor(phase);
+    return 1.f - 4.f * std::fabs(phase - 0.5f);
+}
+
 } // namespace
 
 void Engine::prepare(double sampleRate)
@@ -31,7 +54,7 @@ void Engine::prepare(double sampleRate)
     pitchDecay_ = std::exp(-1.f / (0.028f * sampleRate_));
 
     for (lab::dsp::Smoother *smoother : {&cutoffOctaves_, &drive_, &sub_, &harmonics_, &sub2_, &click_, &level_,
-                                          &filterEg_, &resonance_})
+                                          &filterEg_, &resonance_, &modeMod_, &formant_, &fold_, &subSplit_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     reset();
@@ -50,6 +73,9 @@ void Engine::reset()
     subPhase_ = 0.f;
     sub2Phase_ = 0.f;
     mainPhase_ = 0.f;
+    modPhase_ = 0.f;
+    growlPhase_ = 0.f;
+    lastGrowlLfo_ = 0.f;
     pitchEnv_ = 0.f;
     pitchEgEnv_ = 0.f;
     filterEnv_ = 0.f;
@@ -59,6 +85,8 @@ void Engine::reset()
     sawB_.reset(0.f);
     sawHigh_.reset(0.f);
     filter_.reset();
+    ringSvf_.reset();
+    vowelSvf_.reset();
     idleFrames_ = 0;
     framesToControl_ = 0;
     sleeping_ = true;
@@ -88,6 +116,10 @@ void Engine::updateControl(bool snap)
         level_.reset(settings_.level);
         filterEg_.reset(settings_.filterEg);
         resonance_.reset(settings_.resonance);
+        modeMod_.reset(settings_.modeMod);
+        formant_.reset(settings_.formant);
+        fold_.reset(settings_.fold);
+        subSplit_.reset(settings_.subSplit);
     }
     lastCutoffOctaves_ = cutoffOctaves_.next(cutoffTarget);
     lastDrive_ = drive_.next(settings_.drive);
@@ -98,6 +130,16 @@ void Engine::updateControl(bool snap)
     lastLevel_ = level_.next(settings_.level);
     lastFilterEg_ = filterEg_.next(settings_.filterEg);
     lastResonance_ = resonance_.next(settings_.resonance);
+    lastModeMod_ = modeMod_.next(settings_.modeMod);
+    lastFormant_ = formant_.next(settings_.formant);
+    lastFold_ = fold_.next(settings_.fold);
+    lastSubSplit_ = subSplit_.next(settings_.subSplit);
+
+    // Growl's sweep: Mode Mod sets the rate over the control-rate steps.
+    const float growlRate = kGrowlLfoMinHz + (kGrowlLfoMaxHz - kGrowlLfoMinHz) * lastModeMod_;
+    growlPhase_ += growlRate / controlRate_;
+    growlPhase_ -= std::floor(growlPhase_);
+    lastGrowlLfo_ = std::sin(growlPhase_ * kTwoPi);
 }
 
 void Engine::startNote(int pitch, float velocity)
@@ -115,10 +157,14 @@ void Engine::startNote(int pitch, float velocity)
     subPhase_ = 0.f;
     sub2Phase_ = 0.f;
     mainPhase_ = 0.f;
+    modPhase_ = 0.f;
+    growlPhase_ = 0.f;
     sawA_.reset(0.f);
     sawB_.reset(0.f);
     sawHigh_.reset(0.f);
     filter_.reset();
+    ringSvf_.reset();
+    vowelSvf_.reset();
     pitchEnv_ = 1.f;
     pitchEgEnv_ = 1.f;
     filterEnv_ = 1.f;
@@ -202,11 +248,14 @@ bool Engine::render(float *left, float *right, int frames)
         return true;
     }
 
-    const int mode = std::clamp(static_cast<int>(std::lround(settings_.mode)), 0, 2);
+    const int mode = std::clamp(static_cast<int>(std::lround(settings_.mode)), 0, 4);
     const bool is808 = mode == 1;
     const bool isReese = mode == 2;
+    const bool isDonk = mode == 3;
+    const bool isGrowl = mode == 4;
     const float reeseDetune = std::exp2(kReeseDetuneCents / 1200.f);
     const float techDetune = std::exp2(8.f / 1200.f);
+    const float growlDetune = std::exp2(kGrowlDetuneCents / 1200.f);
     const float pitchVelScale = 1.f - std::clamp(settings_.pitchVel, 0.f, 1.f) * (1.f - velocity_);
     const float filterVelScale = 1.f - std::clamp(settings_.filterEgVel, 0.f, 1.f) * (1.f - velocity_);
 
@@ -219,11 +268,26 @@ bool Engine::render(float *left, float *right, int frames)
 
         const float baseCutoff = std::exp2(lastCutoffOctaves_);
         const float cutoffMod = filterEnv_ * lastFilterEg_ * filterVelScale * kFilterEnvOctaves;
-        const float cutoffHz = std::clamp(baseCutoff * std::exp2(cutoffMod), 30.f, 0.24f * sampleRate_);
+        float cutoffHz = std::clamp(baseCutoff * std::exp2(cutoffMod), 30.f, 0.24f * sampleRate_);
+        // Donk tracks the keyboard on its cutoff; Growl's sweep LFO moves it in octaves.
+        if (isDonk)
+            cutoffHz = std::clamp(cutoffHz * std::exp2(kDonkKeyTrack * (static_cast<float>(pitch_) - 36.f) / 12.f),
+                                  30.f, 0.24f * sampleRate_);
+        else if (isGrowl)
+            cutoffHz = std::clamp(cutoffHz * std::exp2(kGrowlLfoOctaves * lastGrowlLfo_), 30.f, 0.24f * sampleRate_);
         const float resonance = std::clamp(0.15f + (kMaxResonance - 0.15f) * lastResonance_, kMinResonance,
                                            kMaxResonance);
         const lab::dsp::LadderCoefs ladder = lab::dsp::LadderCoefs::make(cutoffHz, sampleRate_, resonance);
         const float ladderMakeup = 1.f + resonance;
+
+        // Donk's resonant peak and Growl's vowel notch, and Growl's FM ratio and index.
+        if (isDonk)
+            ringSvf_.set(cutoffHz, sampleRate_, kDonkRingResonance);
+        else if (isGrowl)
+            vowelSvf_.set(std::clamp(cutoffHz * (1.8f + 2.4f * lastFormant_), 80.f, 0.4f * sampleRate_), sampleRate_,
+                          kGrowlVowelResonance);
+        const float growlRatio = 1.5f + 2.0f * lastFormant_;
+        const float growlIndex = (0.55f + 2.4f * lastHarmonics_) * (0.7f - 0.3f * lastGrowlLfo_);
 
         const float glideCoef = settings_.glideSeconds > 0.0001f
                                     ? lab::dsp::onePoleCoef(settings_.glideSeconds, sampleRate_)
@@ -270,6 +334,42 @@ bool Engine::render(float *left, float *right, int frames)
                 const float incHigh = std::min(centerInc * 2.f, 0.24f);
                 raw += (sawA_.next(incA) + sawB_.next(incB)) * 0.40f;
                 raw += sawHigh_.next(incHigh) * lastHarmonics_ * 0.42f;
+            } else if (isDonk) {
+                // A sine body with an octave overbite that rings off the same pitch snap the 808
+                // uses, its depth on Mode Mod and its octave (+12 to +24 semitones) on Formant.
+                const float inc = std::min(centerInc * (1.f + kDonkPitchSnap * lastModeMod_ * pitchEnv_), 0.24f);
+                mainPhase_ += inc;
+                if (mainPhase_ >= 1.f)
+                    mainPhase_ -= 1.f;
+                const float bite12 = triangle(mainPhase_ * 2.f);
+                const float bite24 = triangle(mainPhase_ * 4.f);
+                const float overbite = bite12 + (bite24 - bite12) * lastFormant_;
+                raw += std::sin(mainPhase_ * kTwoPi) * 0.92f;
+                raw += overbite * lastHarmonics_ * kDonkOverbite;
+            } else if (isGrowl) {
+                // A tight saw pair with FM grit on top: the ratio comes from Formant, the index
+                // moves against the sweep LFO so the grit and the filter never open together.
+                const float incA = std::min(centerInc / growlDetune, 0.24f);
+                const float incB = std::min(centerInc * growlDetune, 0.24f);
+                const float stack = (sawA_.next(incA) + sawB_.next(incB)) * 0.36f;
+                modPhase_ += centerInc * growlRatio;
+                modPhase_ -= std::floor(modPhase_);
+                const float carrier = std::sin(mainPhase_ * kTwoPi + growlIndex * std::sin(modPhase_ * kTwoPi));
+                mainPhase_ += centerInc;
+                if (mainPhase_ >= 1.f)
+                    mainPhase_ -= 1.f;
+                raw += stack + carrier * 0.42f;
+
+                // Fold mixes a wavefold and the vowel notch into the clean tone; at zero it is
+                // the clean tone, sample for sample.
+                if (lastFold_ > 0.0001f) {
+                    float low = 0.f;
+                    float band = 0.f;
+                    vowelSvf_.process(raw, low, band);
+                    const float notched = raw - vowelSvf_.k * band;
+                    const float folded = std::sin(raw * (2.2f + 5.0f * lastFold_));
+                    raw += lastFold_ * (0.55f * folded + 0.45f * notched - raw);
+                }
             } else {
                 const float incB = std::min(centerInc * techDetune, 0.24f);
                 const float incHigh = std::min(centerInc * 2.f, 0.24f);
@@ -284,15 +384,33 @@ bool Engine::render(float *left, float *right, int frames)
             sub2Phase_ += centerInc * 0.5f;
             if (sub2Phase_ >= 1.f)
                 sub2Phase_ -= 1.f;
-            raw += std::sin(subPhase_ * kTwoPi) * lastSub_ * 0.80f;
-            raw += std::sin(sub2Phase_ * kTwoPi) * lastSub2_ * 0.90f;
+            if (!isGrowl) {
+                raw += std::sin(subPhase_ * kTwoPi) * lastSub_ * 0.80f;
+                raw += std::sin(sub2Phase_ * kTwoPi) * lastSub2_ * 0.90f;
+            }
             raw *= pEnv * velocity_;
 
             const float clickNoise = noise_.bipolar() * clickEnv_ * lastClick_ * 0.55f;
             const float drive = 1.f + 7.f * lastDrive_;
             const float driveComp = 1.f / (1.f + 2.0f * lastDrive_);
             const float driven = lab::dsp::tanhPade((raw + clickNoise) * drive) * driveComp;
-            const float filtered = filter_.process(driven, ladder) * ladderMakeup;
+            float filtered = filter_.process(driven, ladder) * ladderMakeup;
+            if (isDonk) {
+                // Fold opens a resonant peak beside the ladder, taken from the driven signal so
+                // the ladder has not already cut it down.
+                if (lastFold_ > 0.0001f) {
+                    float low = 0.f;
+                    float band = 0.f;
+                    ringSvf_.process(driven, low, band);
+                    filtered += band * lastFold_ * kDonkRingMix;
+                }
+            } else if (isGrowl) {
+                // Growl's subs bypass the fold, the notch, the drive and the ladder: a clean
+                // anchor under the voice, blended by Sub Split.
+                const float anchor = std::sin(subPhase_ * kTwoPi) * lastSub_ * 0.80f
+                                   + std::sin(sub2Phase_ * kTwoPi) * lastSub2_ * 0.90f;
+                filtered += anchor * lastSubSplit_ * pEnv * velocity_;
+            }
             float out = lab::dsp::softClip(filtered * lastLevel_ * kOutputTrim, 0.65f, 0.95f);
             if (fadeFrames_ > 0) {
                 out *= lab::dsp::smoothstep(static_cast<float>(fadeFrames_) / static_cast<float>(fadeLength_));
@@ -307,6 +425,8 @@ bool Engine::render(float *left, float *right, int frames)
                         held_ = false;
                         env_.reset();
                         filter_.reset();
+                        ringSvf_.reset();
+                        vowelSvf_.reset();
                     }
                 }
             }

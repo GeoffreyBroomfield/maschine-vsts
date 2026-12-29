@@ -21,10 +21,12 @@
 #include "pluginterfaces/base/fstrdefs.h"
 #include "public.sdk/source/common/memorystream.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -323,50 +325,134 @@ void testSlowRandom()
 
 void testLowEndRetrigger()
 {
+    for (int mode = 0; mode <= 4; ++mode) {
+        lowend::Engine engine;
+        lowend::Settings settings;
+        settings.mode = static_cast<float>(mode);
+        settings.attackSeconds = 0.001f;
+        settings.decaySeconds = 0.02f;
+        settings.sustain = 1.f;
+        settings.releaseSeconds = 3.f;
+        settings.glideSeconds = 0.f;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+
+        float left[6000], right[6000];
+        engine.noteOn(36, -1, 1.f);
+        engine.render(left, right, 6000);
+        engine.noteOff(36, -1);
+        engine.render(left, right, 6000);
+        float tail = 0;
+        for (int i = 5900; i < 6000; ++i)
+            tail = std::max(tail, std::fabs(left[i]));
+        CHECK(tail > 0.1f);
+
+        // Cut itself: a new note replaces the previous one. The switch starts at the level the
+        // last note left and fades it out over a couple of milliseconds, so the cut has no step
+        // and does not click; the envelope, the ladder filter that sits after the VCA, and the
+        // oscillators all start over, so nothing of the last note rings into this one.
+        const float last = left[5999];
+        // How far one sample of the tail moves on its own: a saw or an FM tone changes more from
+        // one sample to the next than the sine of the first test mode.
+        float naturalStep = 0;
+        for (int i = 5800; i < 6000; ++i)
+            naturalStep = std::max(naturalStep, std::fabs(left[i] - left[i - 1]));
+        engine.noteOn(36, -1, 1.f);
+        engine.render(left, right, 2000);
+        CHECK(std::fabs(left[0] - last) < naturalStep * 1.5f + 1e-3f);
+        float fadeStep = 0;
+        for (int i = 1; i < 90; ++i)
+            fadeStep = std::max(fadeStep, std::fabs(left[i] - left[i - 1]));
+        CHECK(fadeStep < 0.02f);
+        float dip = 1.f;
+        for (int i = 0; i + 5 < 200; ++i) {
+            float peak5 = 0;
+            for (int j = 0; j < 5; ++j)
+                peak5 = std::max(peak5, std::fabs(left[i + j]));
+            dip = std::min(dip, peak5);
+        }
+        CHECK(dip < 0.005f);
+        float peak = 0;
+        for (int i = 0; i < 2000; ++i)
+            peak = std::max(peak, std::fabs(left[i]));
+        CHECK(peak > 0.1f);
+    }
+}
+
+// Renders one held note through LowEnd with `settings` and returns the left channel.
+std::vector<float> renderLowEnd(const lowend::Settings &settings, int frames)
+{
     lowend::Engine engine;
-    lowend::Settings settings;
-    settings.attackSeconds = 0.001f;
-    settings.decaySeconds = 0.02f;
-    settings.sustain = 1.f;
-    settings.releaseSeconds = 3.f;
-    settings.glideSeconds = 0.f;
     engine.prepare(48000.0);
     engine.setSettings(settings);
-
-    float left[6000], right[6000];
-    engine.noteOn(36, -1, 1.f);
-    engine.render(left, right, 6000);
-    engine.noteOff(36, -1);
-    engine.render(left, right, 6000);
-    float tail = 0;
-    for (int i = 5900; i < 6000; ++i)
-        tail = std::max(tail, std::fabs(left[i]));
-    CHECK(tail > 0.1f);
-
-    // Cut itself: a new note replaces the previous one. The switch starts at the level the last
-    // note left and fades it out over a couple of milliseconds, so the cut has no step and does
-    // not click; the envelope, the ladder filter that sits after the VCA, and the oscillators
-    // all start over, so nothing of the last note rings into this one.
-    const float last = left[5999];
-    engine.noteOn(36, -1, 1.f);
-    engine.render(left, right, 2000);
-    CHECK(std::fabs(left[0] - last) < 1e-3f);
-    float fadeStep = 0;
-    for (int i = 1; i < 90; ++i)
-        fadeStep = std::max(fadeStep, std::fabs(left[i] - left[i - 1]));
-    CHECK(fadeStep < 0.02f);
-    float dip = 1.f;
-    for (int i = 0; i + 5 < 200; ++i) {
-        float peak5 = 0;
-        for (int j = 0; j < 5; ++j)
-            peak5 = std::max(peak5, std::fabs(left[i + j]));
-        dip = std::min(dip, peak5);
+    std::vector<float> left(frames, 0.f);
+    std::vector<float> right(frames, 0.f);
+    engine.noteOn(36, -1, 0.9f);
+    for (int done = 0; done < frames;) {
+        const int count = std::min(frames - done, 512);
+        engine.render(left.data() + done, right.data() + done, count);
+        done += count;
     }
-    CHECK(dip < 0.005f);
-    float peak = 0;
-    for (int i = 0; i < 2000; ++i)
-        peak = std::max(peak, std::fabs(left[i]));
-    CHECK(peak > 0.1f);
+    return left;
+}
+
+void testLowEndModes()
+{
+    // The two later modes' controls leave the first three modes alone, sample for sample.
+    for (int mode = 0; mode <= 2; ++mode) {
+        lowend::Settings base;
+        base.mode = static_cast<float>(mode);
+        const std::vector<float> plain = renderLowEnd(base, 12000);
+        lowend::Settings moved = base;
+        moved.modeMod = 1.f;
+        moved.formant = 1.f;
+        moved.fold = 1.f;
+        moved.subSplit = 0.f;
+        const std::vector<float> changed = renderLowEnd(moved, 12000);
+        CHECK(plain.size() == changed.size());
+        CHECK(std::memcmp(plain.data(), changed.data(), plain.size() * sizeof(float)) == 0);
+    }
+
+    auto peakOf = [](const std::vector<float> &x) {
+        float peak = 0.f;
+        for (float v : x) {
+            CHECK(std::isfinite(v));
+            peak = std::max(peak, std::fabs(v));
+        }
+        return peak;
+    };
+
+    // Donk and Growl make sound, stay under the limiter, and each of their controls moves it.
+    for (int mode : {3, 4}) {
+        lowend::Settings settings;
+        settings.mode = static_cast<float>(mode);
+        const std::vector<float> plain = renderLowEnd(settings, 12000);
+        const float peak = peakOf(plain);
+        CHECK(peak > 0.05f && peak <= 1.f);
+
+        lowend::Settings mod = settings;
+        mod.modeMod = 1.f;
+        lowend::Settings formant = settings;
+        formant.formant = 1.f;
+        lowend::Settings fold = settings;
+        fold.fold = 1.f;
+        CHECK(renderLowEnd(mod, 12000) != plain);
+        CHECK(renderLowEnd(formant, 12000) != plain);
+        CHECK(renderLowEnd(fold, 12000) != plain);
+    }
+
+    // Sub Split is Growl's clean sub anchor only: it changes Growl and leaves Donk alone.
+    lowend::Settings growl;
+    growl.mode = 4.f;
+    lowend::Settings noAnchor = growl;
+    noAnchor.subSplit = 0.f;
+    CHECK(renderLowEnd(noAnchor, 12000) != renderLowEnd(growl, 12000));
+
+    lowend::Settings donk;
+    donk.mode = 3.f;
+    lowend::Settings donkNoSplit = donk;
+    donkNoSplit.subSplit = 0.f;
+    CHECK(renderLowEnd(donkNoSplit, 12000) == renderLowEnd(donk, 12000));
 }
 
 } // namespace
@@ -384,6 +470,7 @@ int main()
     testEnvelopeFollower();
     testSlowRandom();
     testLowEndRetrigger();
+    testLowEndModes();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;
 }

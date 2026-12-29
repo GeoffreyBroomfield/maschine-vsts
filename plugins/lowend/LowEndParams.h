@@ -32,16 +32,21 @@ enum Param : Steinberg::Vst::ParamID {
     kPitchDecay,
     kPitchVel,
     kFilterEgVel,
+    // Page 3, slots 5-8: the two later modes' controls. Each is a no-op in modes 0-2.
+    kModeMod,   // Donk: pitch snap on the transient; Growl: sweep LFO rate
+    kFormant,   // Donk: overbite octave (+12 to +24 st); Growl: FM ratio and vowel centre
+    kFold,      // Donk: resonant peak ring; Growl: wavefold and notch mix
+    kSubSplit,  // Growl: clean sub anchor under the filtered voice
     kNumParams
 };
 
 using lab::vst::Display;
 using lab::vst::Scale;
 
-inline const char *const kModeLabels[] = {"Tech Bass", "808", "Reese"};
+inline const char *const kModeLabels[] = {"Tech Bass", "808", "Reese", "Donk", "Growl"};
 
 inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
-    {STR16("Mode"), STR16("Mode"), STR16(""), Scale::Linear, Display::Choice, 0.0, 2.0, 0.0, kModeLabels, 3},
+    {STR16("Mode"), STR16("Mode"), STR16(""), Scale::Linear, Display::Choice, 0.0, 4.0, 0.0, kModeLabels, 5},
     {STR16("Cutoff"), STR16("Cutoff"), STR16(""), Scale::Exponential, Display::Frequency, 60.0, 6000.0, 400.0},
     {STR16("Attack"), STR16("Attack"), STR16(""), Scale::Exponential, Display::Time, 0.001, 2.0, 0.004},
     {STR16("Decay"), STR16("Decay"), STR16(""), Scale::Exponential, Display::Time, 0.02, 3.0, 0.35},
@@ -61,6 +66,10 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Pitch Decay"), STR16("Pitch Dcy"), STR16(""), Scale::Exponential, Display::Time, 0.001, 1.0, 0.06},
     {STR16("Pitch Vel"), STR16("Pitch Vel"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.50},
     {STR16("Filter EG Vel"), STR16("Filt EG Vel"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.50},
+    {STR16("Mode Mod"), STR16("Mode Mod"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Formant"), STR16("Formant"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Fold"), STR16("Fold"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Sub Split"), STR16("Sub Split"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 1.0},
 }};
 
 } // namespace lowend
