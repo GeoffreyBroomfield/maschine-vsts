@@ -218,8 +218,8 @@ bool Engine::render(float *left, float *right, int frames)
             }
 
             pitchEnv_ *= pitchDecay_;
-            pitchEgEnv_ *= pitchEgDecay_;
-            filterEnv_ *= filterDecayCoef_;
+            pitchEgEnv_ -= pitchEgDecay_ * pitchEgEnv_;
+            filterEnv_ -= filterDecayCoef_ * filterEnv_;
             clickEnv_ *= clickDecay_;
 
             const float pitchSemitones = settings_.pitchEgSemitones * pitchVelScale * pitchEgEnv_;

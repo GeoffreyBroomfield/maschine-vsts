@@ -20,7 +20,7 @@ constexpr const char *kVendor = "Geoffrey Broomfield";
 constexpr const char *kName = "LowEnd";
 
 constexpr uint32_t kStateMagic = lab::vst::stateMagic('L', 'O', 'W', 'E');
-constexpr uint32_t kStateVersion = 5;
+constexpr uint32_t kStateVersion = 6;
 
 class Plugin : public lab::vst::ParamEffect
 {
@@ -129,11 +129,15 @@ public:
 private:
     bool migrateState(uint32_t fromVersion, std::span<double> values) override
     {
-        // v5 added parameters 16-19 (Pitch EG, Pitch Decay, Pitch Vel, Filter EG Vel) and
-        // left 0-15 unchanged. readState() has already loaded every stored ID and filled the
-        // new IDs with their defaults, so preserving the old values is the migration.
-        (void)fromVersion;
-        (void)values;
+        // v5 added parameters 16-19 and left 0-15 unchanged, so those values load directly.
+        // v6 made Filter EG and Pitch EG bipolar. Map the old unipolar normalized values into
+        // the new -1..1 / -24..24 ranges, preserving their plain values. Pitch EG did not
+        // exist before v5, so a v4 state leaves its new default (0 semitones) alone.
+        if (fromVersion < 6) {
+            values[kFilterEg] = values[kFilterEg] * 0.5 + 0.5;
+            if (fromVersion >= 5)
+                values[kPitchEg] = values[kPitchEg] * 0.5 + 0.5;
+        }
         return true;
     }
 
