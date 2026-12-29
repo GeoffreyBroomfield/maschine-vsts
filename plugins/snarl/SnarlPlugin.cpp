@@ -10,6 +10,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -65,12 +66,24 @@ public:
         return ParamEffect::setActive(state);
     }
 
+    tresult PLUGIN_API setState(IBStream *state) override
+    {
+        const tresult result = ParamEffect::setState(state);
+        if (result == kResultOk)
+            activePreset_ = std::clamp(static_cast<int>(std::lround(plain(kPreset))), 0, kPresetCount - 1);
+        return result;
+    }
+
     tresult PLUGIN_API process(ProcessData &data) override
     {
         const lab::dsp::ScopedFlushDenormals flushDenormals;
         applyParameterChanges(data.inputParameterChanges);
         if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 2)
             return kResultOk;
+
+        const int preset = std::clamp(static_cast<int>(std::lround(plain(kPreset))), 0, kPresetCount - 1);
+        if (preset != activePreset_)
+            applyPreset(preset);
 
         Settings settings;
         settings.wave = static_cast<float>(plain(kWave));
@@ -137,7 +150,30 @@ public:
     }
 
 private:
+    void applyPreset(int index)
+    {
+        const Settings &s = kPresets[index].settings;
+        setPlainValue(kWave, s.wave);
+        setPlainValue(kMorph, s.morph);
+        setPlainValue(kCutoff, s.cutoffHz);
+        setPlainValue(kResonance, s.resonance);
+        setPlainValue(kDrive, s.drive);
+        setPlainValue(kUnison, s.unison);
+        setPlainValue(kSub, s.sub);
+        setPlainValue(kLevel, s.level);
+        setPlainValue(kLfoRate, s.lfoRate);
+        setPlainValue(kLfoDepth, s.lfoDepth);
+        setPlainValue(kLfoShape, s.lfoShape);
+        setPlainValue(kFilterEg, s.filterEg);
+        setPlainValue(kAttack, s.attackSeconds);
+        setPlainValue(kDecay, s.decaySeconds);
+        setPlainValue(kSustain, s.sustain);
+        setPlainValue(kRelease, s.releaseSeconds);
+        activePreset_ = index;
+    }
+
     Engine engine_;
+    int activePreset_ = 0;
 };
 
 } // namespace snarl

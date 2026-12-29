@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SnarlPresets.h"
 #include "SnarlRates.h"
 #include "vst/ParamTable.h"
 
@@ -27,6 +28,8 @@ enum Param : Steinberg::Vst::ParamID {
     kDecay,
     kSustain,
     kRelease,
+    // Page 3: factory preset selector
+    kPreset,
     kNumParams
 };
 
@@ -60,6 +63,8 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Decay"), STR16("Decay"), STR16(""), Scale::Exponential, Display::Time, 0.005, 4.0, 0.4},
     {STR16("Sustain"), STR16("Sustain"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.55},
     {STR16("Release"), STR16("Release"), STR16(""), Scale::Exponential, Display::Time, 0.01, 5.0, 0.25},
+    {STR16("Preset"), STR16("Preset"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kPresetCount - 1), 0.0, kPresetNames, kPresetCount},
 }};
 
 } // namespace snarl

@@ -8,6 +8,8 @@
 #include "AfterglowWaves.h"
 #include "LowEndEngine.h"
 #include "SnarlEngine.h"
+#include "SnarlPresets.h"
+#include "SnarlRates.h"
 #include "SnarlWavetable.h"
 
 #include "dsp/Allpass.h"
@@ -643,6 +645,28 @@ void testSnarl()
     }
     CHECK(extremeFinite);
     CHECK(stereoDifferent);
+
+    CHECK(static_cast<int>(snarl::kPresets.size()) == snarl::kPresetCount);
+    for (int i = 0; i < snarl::kPresetCount; ++i) {
+        const snarl::Settings &s = snarl::kPresets[i].settings;
+        CHECK(std::string(snarl::kPresets[i].name) == snarl::kPresetNames[i]);
+        CHECK(s.wave >= 0.f && s.wave <= static_cast<float>(snarl::kNumBanks - 1));
+        CHECK(s.morph >= 0.f && s.morph <= 1.f);
+        CHECK(s.cutoffHz >= 80.f && s.cutoffHz <= 14000.f);
+        CHECK(s.resonance >= 0.f && s.resonance <= 1.f);
+        CHECK(s.drive >= 0.f && s.drive <= 1.f);
+        CHECK(s.unison >= 0.f && s.unison <= 1.f);
+        CHECK(s.sub >= 0.f && s.sub <= 1.f);
+        CHECK(s.level >= 0.f && s.level <= 1.f);
+        CHECK(s.lfoRate >= 0.f && s.lfoRate <= static_cast<float>(snarl::kLfoRateCount - 1));
+        CHECK(s.lfoDepth >= 0.f && s.lfoDepth <= 1.f);
+        CHECK(s.lfoShape >= 0.f && s.lfoShape <= static_cast<float>(snarl::kLfoShapeCount - 1));
+        CHECK(s.filterEg >= -1.f && s.filterEg <= 1.f);
+        CHECK(s.attackSeconds >= 0.001f && s.attackSeconds <= 2.f);
+        CHECK(s.decaySeconds >= 0.005f && s.decaySeconds <= 4.f);
+        CHECK(s.sustain >= 0.f && s.sustain <= 1.f);
+        CHECK(s.releaseSeconds >= 0.01f && s.releaseSeconds <= 5.f);
+    }
 }
 
 } // namespace

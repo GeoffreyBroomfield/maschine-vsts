@@ -104,19 +104,24 @@ decaying tail.
 | Attack | 1 – 250 ms | 2 ms |
 | Level | 0 – 1 gain, shown in dB | 0.78 |
 
-### Snarl — instrument, 8 voices, two parameter pages
+### Snarl — instrument, 8 voices, three parameter pages
 
-A wavetable synth built for the two-display problem: a small bank of bold tables, one shape/motion page and one
-envelope page. Seven banks — Basic, Pulse, Sync, Saw, Formant, Growl and Fold — each morph across eight frames
-with Morph. The tables are band-limited at 128 harmonics and shared across instances. Growl and Formant are the
-talking-bass end; Pulse, Sync, Saw and Fold cover electro stabs, leads and gritty basses; Basic is the plain
-shapes.
+A wavetable synth built for the two-display problem: a small bank of bold tables, one shape/motion page, one
+envelope page and a preset page. Seven banks — Basic, Pulse, Sync, Saw, Formant, Growl and Fold — each morph
+across eight frames with Morph. The tables are band-limited at 128 harmonics and shared across instances. Growl
+and Formant are the talking-bass end; Pulse, Sync, Saw and Fold cover electro stabs, leads and gritty basses;
+Basic is the plain shapes.
 
 Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
 Sub adds a clean sine an octave below the note after the filter. Drive saturates before the 24 dB ladder filter.
 The LFO is tempo-synced to the host (1/1 through 1/32, with triplets) and moves Morph and Cutoff together; LFO
 Shape chooses sine, triangle, saw or square. The ADSR drives the amplifier and, through Filter EG, the cutoff
 (±4 octaves); the filter also tracks the keyboard lightly. No delay or reverb: pair it with Rumble.
+
+Page 3 is the preset selector: Init, Wub 1/8, Wub 1/16, Optimus, Vowel Lead, Reese, Fold Bass, Acid Pulse, Saw
+Pluck, Sync Pluck, Super Lead, Rave Stab, Electro Stab, House Bass, Siren and Dirty Reese. Choosing one writes its
+values into the other controls, so the knobs show and edit the loaded sound from there; loading a state keeps the
+stored values instead of reapplying the preset.
 
 For a wub, start on Growl or Formant with Drive high, Cutoff low, LFO Rate at 1/8 or 1/16, and LFO Depth around
 60–80%. For a pluck or stab, use Saw or Sync, a short Decay, low Sustain and a positive Filter EG.
@@ -139,6 +144,7 @@ For a wub, start on Growl or Formant with Drive high, Cutoff low, LFO Rate at 1/
 | 2 | Decay | 5 ms – 4 s | 400 ms |
 | 2 | Sustain | 0 – 100 % | 55 % |
 | 2 | Release | 10 ms – 5 s | 250 ms |
+| 3 | Preset | Init, Wub 1/8, Wub 1/16, Optimus, Vowel Lead, Reese, Fold Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Rave Stab, Electro Stab, House Bass, Siren, Dirty Reese | Init |
 
 ### LowEnd — instrument, one voice, three parameter pages
 
@@ -367,7 +373,8 @@ overlay. [panel/README.md](panel/README.md) has the details.
   oscillators restart behind a 2 ms fade, like a sampler's "Cut itself".
 - **Presets are Maschine's.** There is no program list in the plug-in. A saved project and a saved sound both
   carry the state above, so a sound saved from the unit's SAVE AS page (Shift and button 4 on the Control page)
-  recalls every value, the four page 3 controls included.
+  recalls every value, the four page 3 controls included. Snarl adds a Preset parameter on page 3 that loads one
+  of its 16 factory sounds into the normal parameters; it is the only plug-in here with a preset selector.
 - **A sound keeps the parameter layout it was saved with.** Maschine takes a slot's parameter list from the
   project it lives in, so a LowEnd slot saved before the four page 3 controls existed shows its 20 parameters
   and leaves the new four hidden until the plug-in is removed and added again. Mode still offers Donk and Growl

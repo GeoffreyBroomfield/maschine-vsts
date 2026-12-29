@@ -105,6 +105,16 @@ void ParamEffect::applyParameterChanges(IParameterChanges *changes)
     }
 }
 
+void ParamEffect::setPlainValue(ParamID id, double plain)
+{
+    if (id >= params_.size())
+        return;
+    const double norm = toNormalized(params_[id], plain);
+    values_[id].store(norm, std::memory_order_relaxed);
+    setParamNormalized(id, norm);
+    performEdit(id, norm);
+}
+
 bool ParamEffect::migrateState(uint32_t, std::span<double>)
 {
     return true;

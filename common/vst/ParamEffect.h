@@ -50,6 +50,10 @@ protected:
     /// parameters themselves, so the points inside a block are not applied one by one.
     void applyParameterChanges(Steinberg::Vst::IParameterChanges *changes);
 
+    /// Sets a parameter from inside the plug-in (for example a preset load) and keeps the
+    /// controller's parameter object in step with the processor's stored value.
+    void setPlainValue(Steinberg::Vst::ParamID id, double plain);
+
     /// Converts the values of a state that an older version of the plug-in wrote, in place.
     /// `values` holds the stored normalized values by parameter ID, and defaults where the state
     /// had no entry. Return false to refuse the state. The default accepts the values as they
