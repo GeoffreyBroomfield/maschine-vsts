@@ -129,10 +129,11 @@ public:
 private:
     bool migrateState(uint32_t fromVersion, std::span<double> values) override
     {
-        if (fromVersion < 5) {
-            for (size_t i = 0; i < kParams.size(); ++i)
-                values[i] = lab::vst::toNormalized(kParams[i], kParams[i].defaultPlain);
-        }
+        // v5 added parameters 16-19 (Pitch EG, Pitch Decay, Pitch Vel, Filter EG Vel) and
+        // left 0-15 unchanged. readState() has already loaded every stored ID and filled the
+        // new IDs with their defaults, so preserving the old values is the migration.
+        (void)fromVersion;
+        (void)values;
         return true;
     }
 
