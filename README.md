@@ -43,11 +43,11 @@ and the new controls at their defaults.
 | 1 | Movement | 0 – 100 % | 45 % |
 | 1 | Detune | 0 – 100 % | 30 % |
 | 1 | Chorus | 0 – 100 % | 40 % |
-| 1 | Wave | Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri | Saw+Saw |
+| 1 | Wave | Saw+Saw, Saw+Sqr, Pulse, Tri+Saw, Sine+Sine, Saw+Sub, Saw+Tri, Sqr+Sqr, Sqr+Sub, Sqr+Oct, Tri+Tri, Tri+Sub, Sine+Tri, Sine+Saw, Sine+Sub, Saw+Oct | Saw+Saw |
 | 1 | Level | 0 – 1 gain, shown in dB | 0.75 |
 | 2 | Drive | 0 – 100 % | 0 % |
 | 2 | Drift | 0 – 100 % | 0 % |
-| 2 | Resonance | 0 – 100 % | 28 % |
+| 2 | Resonance | 0 – 100 % | 30 % |
 | 2 | Highpass | 20 – 600 Hz | 20 Hz |
 | 2 | Tilt | −100 – +100 % | 0 % |
 | 2 | Crush | 0 – 100 % | 0 % |
@@ -61,6 +61,8 @@ and the new controls at their defaults.
 | 3 | Glide | 0 – 400 ms | 0 ms |
 | 3 | Age / Drop | 0 – 100 % | 0 % |
 | 3 | Sub Trim | 0 – 100 % | 50 % |
+
+`Sub Trim` only changes the oscillator mix on the four sub waves (Saw+Sub, Sqr+Sub, Tri+Sub and Sine+Sub). On the other pairs it's neutral. The two `+Oct` pairs put the second oscillator an octave above the first.
 
 ### SoulChords — instrument, 16 voices
 

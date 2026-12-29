@@ -4,6 +4,8 @@
 // Tests of the common code. No test framework: each CHECK that fails prints its line, and the
 // exit status is the number of failures.
 
+#include "AfterglowEngine.h"
+#include "AfterglowWaves.h"
 #include "LowEndEngine.h"
 
 #include "dsp/Allpass.h"
@@ -459,6 +461,83 @@ void testLowEndModes()
     CHECK(renderLowEnd(donkNoSplit, 12000) == renderLowEnd(donk, 12000));
 }
 
+void testAfterglowWaves()
+{
+    auto render = [](const afterglow::Settings &settings, int frames) {
+        afterglow::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        engine.beginBlock();
+        std::vector<float> left(frames, 0.f);
+        std::vector<float> right(frames, 0.f);
+        engine.noteOn(60, 1, 0.9f);
+        for (int done = 0; done < frames;) {
+            const int count = std::min(frames - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    for (int wave = 0; wave < afterglow::kWaveCount; ++wave) {
+        afterglow::Settings settings;
+        settings.wave = static_cast<float>(wave);
+        settings.attackSeconds = 0.01f;
+        settings.releaseSeconds = 0.1f;
+        const std::vector<float> output = render(settings, 2048);
+        float peak = 0.f;
+        for (float sample : output) {
+            CHECK(std::isfinite(sample));
+            peak = std::max(peak, std::fabs(sample));
+        }
+        CHECK(peak > 0.01f);
+    }
+
+    // Sub Trim moves the four sub pairs only; the other pairs ignore it sample for sample.
+    for (int wave = 0; wave < afterglow::kWaveCount; ++wave) {
+        afterglow::Settings dry;
+        dry.wave = static_cast<float>(wave);
+        dry.attackSeconds = 0.01f;
+        afterglow::Settings wet = dry;
+        wet.subTrim = 1.f;
+        const bool different = render(dry, 2048) != render(wet, 2048);
+        CHECK(different == afterglow::isSubWave(wave));
+    }
+}
+
+void testAfterglowVoiceSteal()
+{
+    afterglow::Engine engine;
+    afterglow::Settings settings;
+    settings.wave = static_cast<float>(afterglow::kSineSine);
+    settings.attackSeconds = 0.005f;
+    settings.releaseSeconds = 2.f;
+    settings.chorus = 0.f;
+    settings.spread = 0.f;
+    settings.detune = 0.f;
+    settings.movement = 0.f;
+    engine.prepare(48000.0);
+    engine.setSettings(settings);
+    engine.beginBlock();
+
+    std::vector<float> left(4096, 0.f);
+    std::vector<float> right(4096, 0.f);
+    for (int note = 0; note < afterglow::kNumVoices; ++note)
+        engine.noteOn(48 + note * 2, note, 0.9f);
+    engine.render(left.data(), right.data(), 1024);
+
+    engine.beginBlock();
+    engine.noteOn(72, 99, 0.9f);
+    engine.render(left.data() + 1024, right.data() + 1024, 1024);
+
+    float peak = 0.f;
+    for (int i = 0; i < 2048; ++i) {
+        CHECK(std::isfinite(left[i]));
+        peak = std::max(peak, std::fabs(left[i]));
+    }
+    CHECK(peak > 0.01f);
+}
+
 } // namespace
 
 int main()
@@ -475,6 +554,8 @@ int main()
     testSlowRandom();
     testLowEndRetrigger();
     testLowEndModes();
+    testAfterglowWaves();
+    testAfterglowVoiceSteal();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;
 }

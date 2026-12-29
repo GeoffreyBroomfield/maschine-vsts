@@ -2,6 +2,7 @@
 #include "AfterglowParams.h"
 
 #include "dsp/Denormals.h"
+#include "vst/PageLock.h"
 #include "vst/ParamEffect.h"
 #include "vst/State.h"
 
@@ -9,6 +10,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -20,12 +22,13 @@ constexpr const char *kVendor = "Geoffrey Broomfield";
 constexpr const char *kName = "Afterglow";
 
 constexpr uint32_t kStateMagic = lab::vst::stateMagic('A', 'F', 'G', 'L');
-constexpr uint32_t kStateVersion = 2;
+constexpr uint32_t kStateVersion = 3;
 
-class Plugin : public lab::vst::ParamEffect
+class alignas(4096) Plugin : public lab::vst::ParamEffect
 {
 public:
-    Plugin() : ParamEffect(kParams, kStateMagic, kStateVersion) {}
+    Plugin() : ParamEffect(kParams, kStateMagic, kStateVersion) { lockInstance(); }
+    ~Plugin() override { unlockInstance(); }
 
     static FUnknown *createInstance(void *) { return static_cast<IAudioProcessor *>(new Plugin); }
 
@@ -97,6 +100,7 @@ public:
         settings.ageDrop = static_cast<float>(plain(kAgeDrop));
         settings.subTrim = static_cast<float>(plain(kSubTrim));
         engine_.setSettings(settings);
+        engine_.beginBlock();
 
         float *left = data.outputs[0].channelBuffers32[0];
         float *right = data.outputs[0].channelBuffers32[1];
@@ -133,10 +137,26 @@ public:
 private:
     bool migrateState(uint32_t fromVersion, std::span<double> values) override
     {
-        if (fromVersion < 2)
+        if (fromVersion < 2) {
             values[kWave] = lab::vst::toNormalized(kParams[kWave], kParams[kWave].defaultPlain);
+        } else if (fromVersion < 3) {
+            const int oldChoice = std::clamp(static_cast<int>(std::lround(values[kWave] * 6.0)), 0, 6);
+            values[kWave] = static_cast<double>(oldChoice) / static_cast<double>(kWaveCount - 1);
+        }
         return true;
     }
+
+    void lockInstance() { instanceLocked_ = lab::vst::lockInstance(this, sizeof(*this)); }
+
+    void unlockInstance()
+    {
+        if (!instanceLocked_)
+            return;
+        lab::vst::unlockInstance(this, sizeof(*this));
+        instanceLocked_ = false;
+    }
+
+    bool instanceLocked_ = false;
 
     Engine engine_;
 };

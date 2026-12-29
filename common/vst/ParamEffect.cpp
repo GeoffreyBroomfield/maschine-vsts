@@ -3,6 +3,7 @@
 
 #include "ParamEffect.h"
 
+#include "PageLock.h"
 #include "State.h"
 
 #include "pluginterfaces/base/ustring.h"
@@ -28,6 +29,7 @@ tresult PLUGIN_API ParamEffect::initialize(FUnknown *context)
     const tresult result = SingleComponentEffect::initialize(context);
     if (result != kResultOk)
         return result;
+    lockLibraryPages();
     for (size_t id = 0; id < params_.size(); ++id) {
         const ParamSpec &spec = params_[id];
         parameters.addParameter(spec.title, spec.units, 0, toNormalized(spec, spec.defaultPlain),

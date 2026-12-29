@@ -28,7 +28,7 @@ struct Settings
 
     float drive = 0.f;
     float drift = 0.f;
-    float resonance = 0.275f;
+    float resonance = 0.30f;
     float highpassHz = 20.f;
     float tilt = 0.f;
     float crush = 0.f;
@@ -51,6 +51,7 @@ public:
     void prepare(double sampleRate);
     void reset();
     void setSettings(const Settings &settings);
+    void beginBlock();
     void noteOn(int pitch, int noteId, float velocity);
     void noteOff(int pitch, int noteId);
     bool render(float *left, float *right, int frames);
@@ -75,7 +76,12 @@ private:
         int filterStage = 2;   // 0 attack, 1 decay, 2 done
         float ageGain = 1.f;
         float crushHold = 0.f;
-        int crushCount = 0;
+        float crushPhase = 0.f;
+        float previousInc2 = 0.f;
+        int pendingPitch = -1;
+        int pendingNoteId = -1;
+        float pendingVelocity = 0.f;
+        uint64_t pendingSerial = 0;
         lab::dsp::Adsr env;
         lab::dsp::OnePole highpass;
         lab::dsp::LadderFilter<float> filter;
@@ -130,10 +136,13 @@ private:
     float lastDetune_ = 0.f;
     float lastChorus_ = 0.f;
     int lastWave_ = 0;
+    int previousWave_ = 0;
+    float waveBlend_ = 0.f;
+    float waveStep_ = 1.f;
     float lastLevel_ = 0.75f;
     float lastDrive_ = 0.f;
     float lastDrift_ = 0.f;
-    float lastResonance_ = 0.275f;
+    float lastResonance_ = 0.30f;
     float lastHighpassHz_ = 20.f;
     float lastTilt_ = 0.f;
     float lastCrush_ = 0.f;
@@ -144,12 +153,14 @@ private:
     float lastVelSens_ = 1.f;
     float lastAgeDrop_ = 0.f;
     float lastSubTrim_ = 0.5f;
+    float stealFadeCoef_ = 1.f;
+    uint64_t blockSerialStart_ = 0;
 
     bool driveActive_ = false;
     float driveGain_ = 1.f;
     float driveComp_ = 1.f;
     bool crushActive_ = false;
-    int crushHoldSamples_ = 1;
+    float crushHoldSamples_ = 1.f;
     float crushLevels_ = 32768.f;
 
     std::array<Voice, kNumVoices> voices_;

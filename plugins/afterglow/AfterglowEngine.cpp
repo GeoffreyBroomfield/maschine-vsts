@@ -1,5 +1,6 @@
 #include "AfterglowEngine.h"
 
+#include "AfterglowWaves.h"
 #include "dsp/Math.h"
 #include "dsp/Saturation.h"
 
@@ -19,21 +20,26 @@ constexpr float kMaxDriftCents = 22.f;
 constexpr float kDriftHz = 0.35f;
 constexpr float kAgeHz = 0.18f;
 constexpr float kAgeDropDepth = 0.70f;
+constexpr float kAgePitchCents = 6.f;
 constexpr float kMovementOctaves = 1.65f;
 constexpr float kFilterEgOctaves = 4.2f;
 constexpr float kKeytrackReference = 60.f;
-constexpr float kMaxResonance = 4.f;
+constexpr float kMaxResonance = 3.6f;
+constexpr float kLadderMakeupScale = 1.05f;
 constexpr float kDriveGain = 7.f;
 constexpr float kDriveComp = 2.5f;
-constexpr float kCrushMaxHold = 32.f;
+constexpr float kCrushOctaves = 5.f;
 constexpr float kTiltCornerHz = 1600.f;
+constexpr float kTiltGain = 0.5f;
 constexpr float kChorusBaseSeconds = 0.018f;
 constexpr float kChorusDepthSeconds = 0.0032f;
 constexpr float kSmoothingSeconds = 0.035f;
+constexpr float kStealFadeSeconds = 0.002f;
+constexpr float kWaveFadeSeconds = 0.006f;
 constexpr float kCenterPan = 0.70710678f;
 
-constexpr float kPans[kNumVoices][2] = {{0.78f, 0.62f}, {0.62f, 0.78f}, {0.82f, 0.57f},
-                                        {0.57f, 0.82f}, {0.70f, 0.70f}, {0.70f, 0.70f}};
+constexpr float kPans[kNumVoices][2] = {{0.94f, 0.34f}, {0.34f, 0.94f}, {0.85f, 0.53f},
+                                        {0.53f, 0.85f}, {0.74f, 0.67f}, {0.67f, 0.74f}};
 
 float quantize(float x, float levels)
 {
@@ -81,6 +87,90 @@ float sineWave(float phase)
     return std::sin(2.f * lab::dsp::kPi * phase);
 }
 
+float secondOscillatorHz(int wave, float hz, float detuneRatio)
+{
+    if (isSubWave(wave))
+        return hz * 0.5f;
+    if (isOctaveWave(wave))
+        return hz * 2.f;
+    return hz * detuneRatio;
+}
+
+void oscillatorPair(int wave, float phase1, float inc1, float phase2, float inc2, float &osc1, float &osc2)
+{
+    switch (wave) {
+    case kSawSqr:
+        osc1 = sawWave(phase1, inc1);
+        osc2 = pulseWave(phase2, inc2, 0.5f);
+        break;
+    case kPulse:
+        osc1 = pulseWave(phase1, inc1, 0.42f);
+        osc2 = pulseWave(phase2, inc2, 0.58f);
+        break;
+    case kTriSaw:
+        osc1 = triangleWave(phase1);
+        osc2 = sawWave(phase2, inc2);
+        break;
+    case kSineSine:
+        osc1 = sineWave(phase1);
+        osc2 = sineWave(phase2);
+        break;
+    case kSawSub:
+        osc1 = sawWave(phase1, inc1);
+        osc2 = sineWave(phase2);
+        break;
+    case kSawTri:
+        osc1 = sawWave(phase1, inc1);
+        osc2 = triangleWave(phase2);
+        break;
+    case kSqrSqr:
+        osc1 = pulseWave(phase1, inc1, 0.5f);
+        osc2 = pulseWave(phase2, inc2, 0.5f);
+        break;
+    case kSqrSub:
+        osc1 = pulseWave(phase1, inc1, 0.5f);
+        osc2 = sineWave(phase2);
+        break;
+    case kSqrOct:
+        osc1 = pulseWave(phase1, inc1, 0.5f);
+        osc2 = pulseWave(phase2, inc2, 0.5f);
+        break;
+    case kTriTri:
+        osc1 = triangleWave(phase1);
+        osc2 = triangleWave(phase2);
+        break;
+    case kTriSub:
+        osc1 = triangleWave(phase1);
+        osc2 = sineWave(phase2);
+        break;
+    case kSineTri:
+        osc1 = sineWave(phase1);
+        osc2 = triangleWave(phase2);
+        break;
+    case kSineSaw:
+        osc1 = sineWave(phase1);
+        osc2 = sawWave(phase2, inc2);
+        break;
+    case kSineSub:
+        osc1 = sineWave(phase1);
+        osc2 = sineWave(phase2);
+        break;
+    case kSawOct:
+    case kSawSaw:
+    default:
+        osc1 = sawWave(phase1, inc1);
+        osc2 = sawWave(phase2, inc2);
+        break;
+    }
+}
+
+float mixOscillatorPair(int wave, float osc1, float osc2, float subTrim)
+{
+    if (isSubWave(wave))
+        return osc1 * (1.f - subTrim) + osc2 * subTrim;
+    return 0.5f * (osc1 + osc2);
+}
+
 } // namespace
 
 void Engine::prepare(double sampleRate)
@@ -88,6 +178,8 @@ void Engine::prepare(double sampleRate)
     sampleRate_ = static_cast<float>(sampleRate);
     controlRate_ = sampleRate_ / kControlSamples;
     tailFrames_ = static_cast<int>(0.6f * sampleRate_);
+    waveStep_ = 1.f / (kWaveFadeSeconds * sampleRate_);
+    stealFadeCoef_ = lab::dsp::Adsr::fallCoef(kStealFadeSeconds, sampleRate_);
 
     for (lab::dsp::Smoother *smoother :
          {&cutoffOctaves_, &movement_, &detune_, &chorus_, &level_, &drive_, &drift_, &resonance_,
@@ -132,7 +224,12 @@ void Engine::reset()
         voice.filterStage = 2;
         voice.ageGain = 1.f;
         voice.crushHold = 0.f;
-        voice.crushCount = 0;
+        voice.crushPhase = 0.f;
+        voice.previousInc2 = 0.f;
+        voice.pendingPitch = -1;
+        voice.pendingNoteId = -1;
+        voice.pendingVelocity = 0.f;
+        voice.pendingSerial = 0;
         voice.env.reset();
         voice.highpass.reset();
         voice.filter.reset();
@@ -150,8 +247,19 @@ void Engine::reset()
     sleeping_ = true;
     driveActive_ = false;
     crushActive_ = false;
+    crushHoldSamples_ = 1.f;
+    crushLevels_ = 32768.f;
+    lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, static_cast<int>(kWaveCount) - 1);
+    previousWave_ = lastWave_;
+    waveBlend_ = 0.f;
+    blockSerialStart_ = serial_;
     envelope_.decay = lab::dsp::Adsr::fallCoef(1.4f, sampleRate_);
     envelope_.sustain = 0.78f;
+}
+
+void Engine::beginBlock()
+{
+    blockSerialStart_ = serial_;
 }
 
 void Engine::setSettings(const Settings &settings)
@@ -183,6 +291,21 @@ void Engine::updateControl(bool snap)
     const float velSensTarget = std::clamp(settings_.velocitySensitivity, 0.f, 1.f);
     const float ageDropTarget = std::clamp(settings_.ageDrop, 0.f, 1.f);
     const float subTrimTarget = std::clamp(settings_.subTrim, 0.f, 1.f);
+
+    const int waveTarget = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, static_cast<int>(kWaveCount) - 1);
+    if (waveTarget != lastWave_) {
+        if (snap) {
+            lastWave_ = waveTarget;
+            previousWave_ = waveTarget;
+            waveBlend_ = 0.f;
+        } else {
+            for (Voice &voice : voices_)
+                voice.previousInc2 = voice.inc2;
+            previousWave_ = lastWave_;
+            lastWave_ = waveTarget;
+            waveBlend_ = 1.f;
+        }
+    }
 
     if (snap) {
         cutoffOctaves_.reset(cutoffTarget);
@@ -222,7 +345,6 @@ void Engine::updateControl(bool snap)
     lastVelSens_ = velSens_.next(velSensTarget);
     lastAgeDrop_ = ageDrop_.next(ageDropTarget);
     lastSubTrim_ = subTrim_.next(subTrimTarget);
-    lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, 6);
 
     const float controlSeconds = 1.f / controlRate_;
     lfoPhase_ += 2.f * lab::dsp::kPi * lastRate_ * controlSeconds;
@@ -232,14 +354,20 @@ void Engine::updateControl(bool snap)
     driveActive_ = lastDrive_ > 0.0001f;
     driveGain_ = 1.f + kDriveGain * lastDrive_;
     driveComp_ = 1.f / (1.f + kDriveComp * lastDrive_);
+    const bool wasCrushActive = crushActive_;
     crushActive_ = lastCrush_ > 0.0005f;
+    if (crushActive_ && !wasCrushActive) {
+        for (Voice &voice : voices_) {
+            voice.crushHold = 0.f;
+            voice.crushPhase = 1.f;
+        }
+    }
     if (crushActive_) {
-        const float hold = 1.f + lastCrush_ * lastCrush_ * (kCrushMaxHold - 1.f);
-        crushHoldSamples_ = std::clamp(static_cast<int>(std::lround(hold)), 1, 32);
+        crushHoldSamples_ = std::clamp(std::exp2(lastCrush_ * kCrushOctaves), 1.f, 32.f);
         const float bits = 16.f - 11.f * lastCrush_;
         crushLevels_ = std::exp2(bits - 1.f);
     } else {
-        crushHoldSamples_ = 1;
+        crushHoldSamples_ = 1.f;
         crushLevels_ = 32768.f;
     }
 
@@ -247,12 +375,19 @@ void Engine::updateControl(bool snap)
     const float glideCoef = glideSeconds > 0.0001f ? lab::dsp::onePoleCoef(glideSeconds, controlRate_) : 0.f;
     const float detuneRatio = std::exp2(kMaxDetuneCents * lastDetune_ / 1200.f);
     const float resonance = std::clamp(lastResonance_ * kMaxResonance, 0.f, kMaxResonance);
-    const float ladderMakeup = 1.f + resonance;
+    const float ladderMakeup = 1.f + kLadderMakeupScale * std::sqrt(resonance);
     const float lfo = std::sin(lfoPhase_);
     const float velocitySensitivity = lastVelSens_;
 
     for (int slot = 0; slot < kNumVoices; ++slot) {
         Voice &voice = voices_[slot];
+        if (voice.pendingPitch >= 0 && !voice.active()) {
+            const int pendingPitch = voice.pendingPitch;
+            const int pendingNoteId = voice.pendingNoteId;
+            const float pendingVelocity = voice.pendingVelocity;
+            const uint64_t pendingSerial = voice.pendingSerial;
+            startVoice(slot, pendingPitch, pendingNoteId, pendingVelocity, pendingSerial);
+        }
         if (!voice.active())
             continue;
 
@@ -265,12 +400,16 @@ void Engine::updateControl(bool snap)
         const float driftValue = voice.driftRandom.next();
         const float ageValue = voice.ageRandom.next();
         const float driftCents = lastDrift_ * kMaxDriftCents * driftValue;
-        const float hz = lab::dsp::noteToHz(voice.currentPitch + driftCents / 100.f);
+        const float ageAmount = lastAgeDrop_ * std::max(0.f, ageValue);
+        const float ageCents = -kAgePitchCents * ageAmount;
+        const float hz = lab::dsp::noteToHz(voice.currentPitch + (driftCents + ageCents) / 100.f);
         voice.inc1 = std::min(hz / detuneRatio / sampleRate_, 0.24f);
-        voice.inc2 = std::min((lastWave_ == 5 ? hz * 0.5f : hz * detuneRatio) / sampleRate_, 0.24f);
+        voice.inc2 = std::min(secondOscillatorHz(lastWave_, hz, detuneRatio) / sampleRate_, 0.24f);
+        if (snap)
+            voice.previousInc2 = voice.inc2;
 
         voice.velocityGain = 1.f - velocitySensitivity * (1.f - voice.velocity);
-        voice.ageGain = 1.f - lastAgeDrop_ * kAgeDropDepth * std::max(0.f, ageValue);
+        voice.ageGain = 1.f - ageAmount * kAgeDropDepth;
         voice.panL = kCenterPan + (kPans[slot][0] - kCenterPan) * lastSpread_;
         voice.panR = kCenterPan + (kPans[slot][1] - kCenterPan) * lastSpread_;
 
@@ -302,13 +441,40 @@ void Engine::updateControl(bool snap)
 void Engine::startVoice(int slot, int pitch, int noteId, float velocity, uint64_t serial)
 {
     Voice &voice = voices_[slot];
-    const bool wasUsed = voice.pitch >= 0;
-    const bool glide = settings_.glideSeconds > 0.0001f && wasUsed;
+    const float targetPitch = static_cast<float>(pitch);
+    const bool hadPitch = voice.pitch >= 0;
+    float glideFrom = -1.f;
+    if (settings_.glideSeconds > 0.0001f) {
+        if (hadPitch) {
+            glideFrom = voice.currentPitch >= 0.f ? voice.currentPitch : static_cast<float>(voice.pitch);
+        } else {
+            // An unused slot takes its glide start from the nearest old voice still sounding.
+            // Voices started in this block are excluded so the notes of one chord do not glide
+            // into each other.
+            float nearest = 1e9f;
+            for (const Voice &other : voices_) {
+                if (&other == &voice || other.serial > blockSerialStart_ || !other.active())
+                    continue;
+                if (other.currentPitch < 0.f)
+                    continue;
+                const float distance = std::fabs(other.currentPitch - targetPitch);
+                if (distance < nearest) {
+                    nearest = distance;
+                    glideFrom = other.currentPitch;
+                }
+            }
+        }
+    }
+    const bool glide = glideFrom >= 0.f;
 
     voice.held = true;
     voice.pitch = pitch;
     voice.noteId = noteId;
     voice.serial = serial;
+    voice.pendingPitch = -1;
+    voice.pendingNoteId = -1;
+    voice.pendingVelocity = 0.f;
+    voice.pendingSerial = 0;
     voice.velocity = std::clamp(velocity, 0.f, 1.f);
     voice.velocityGain = 1.f - std::clamp(lastVelSens_, 0.f, 1.f) * (1.f - voice.velocity);
     voice.ageGain = 1.f;
@@ -321,25 +487,27 @@ void Engine::startVoice(int slot, int pitch, int noteId, float velocity, uint64_
     voice.highpass.reset();
     voice.filter.reset();
     voice.crushHold = 0.f;
-    voice.crushCount = 0;
+    voice.crushPhase = 1.f;
 
-    if (!glide) {
-        voice.currentPitch = static_cast<float>(pitch);
+    if (!glide || !hadPitch) {
         voice.phase1 = 0.11f + 0.13f * static_cast<float>(slot);
         voice.phase2 = 0.37f + 0.17f * static_cast<float>(slot);
-    } else if (voice.currentPitch < 0.f) {
-        voice.currentPitch = static_cast<float>(pitch);
     }
+    voice.currentPitch = glide ? glideFrom : targetPitch;
 
     const float detuneRatio = std::exp2(kMaxDetuneCents * lastDetune_ / 1200.f);
     const float hz = lab::dsp::noteToHz(voice.currentPitch);
     voice.inc1 = std::min(hz / detuneRatio / sampleRate_, 0.24f);
-    voice.inc2 = std::min((lastWave_ == 5 ? hz * 0.5f : hz * detuneRatio) / sampleRate_, 0.24f);
+    voice.inc2 = std::min(secondOscillatorHz(lastWave_, hz, detuneRatio) / sampleRate_, 0.24f);
+    voice.previousInc2 =
+        waveBlend_ > 0.f
+            ? std::min(secondOscillatorHz(previousWave_, hz, detuneRatio) / sampleRate_, 0.24f)
+            : voice.inc2;
 
     const float resonance = std::clamp(lastResonance_ * kMaxResonance, 0.f, kMaxResonance);
     const float cutoffHz = std::clamp(std::exp2(lastCutoffOctaves_), 30.f, 0.24f * sampleRate_);
     voice.ladder = lab::dsp::LadderCoefs::make(cutoffHz, sampleRate_, resonance);
-    voice.ladderMakeup = 1.f + resonance;
+    voice.ladderMakeup = 1.f + kLadderMakeupScale * std::sqrt(resonance);
     voice.highpass.setCutoff(lastHighpassHz_, sampleRate_);
 }
 
@@ -353,25 +521,55 @@ void Engine::noteOn(int pitch, int noteId, float velocity)
     }
     int chosen = -1;
     for (int i = 0; i < kNumVoices; ++i) {
-        if (!voices_[i].active()) {
+        if (!voices_[i].active() && voices_[i].pendingPitch < 0) {
             chosen = i;
             break;
         }
     }
     if (chosen < 0) {
-        chosen = 0;
-        for (int i = 1; i < kNumVoices; ++i) {
-            const Voice &voice = voices_[i];
-            const Voice &best = voices_[chosen];
-            if (voice.held != best.held) {
-                if (!voice.held)
+        for (int i = 0; i < kNumVoices; ++i) {
+            Voice &candidate = voices_[i];
+            if (candidate.pendingPitch >= 0)
+                continue;
+            if (chosen < 0) {
+                chosen = i;
+                continue;
+            }
+            Voice &best = voices_[chosen];
+            if (candidate.held != best.held) {
+                if (!candidate.held)
                     chosen = i;
-            } else if (voice.held ? voice.serial < best.serial : voice.level() < best.level()) {
+            } else if (candidate.held ? candidate.serial < best.serial : candidate.level() < best.level()) {
                 chosen = i;
             }
         }
     }
-    startVoice(chosen, pitch, noteId, velocity, ++serial_);
+    if (chosen < 0)
+        chosen = 0;
+
+    const uint64_t serial = ++serial_;
+    Voice &voice = voices_[chosen];
+    if (voice.pendingPitch >= 0) {
+        if (!voice.active()) {
+            startVoice(chosen, pitch, noteId, velocity, serial);
+            return;
+        }
+        voice.pendingPitch = pitch;
+        voice.pendingNoteId = noteId;
+        voice.pendingVelocity = velocity;
+        voice.pendingSerial = serial;
+        return;
+    }
+    if (voice.active()) {
+        voice.held = false;
+        voice.pendingPitch = pitch;
+        voice.pendingNoteId = noteId;
+        voice.pendingVelocity = velocity;
+        voice.pendingSerial = serial;
+        voice.env.fadeOut(stealFadeCoef_);
+        return;
+    }
+    startVoice(chosen, pitch, noteId, velocity, serial);
 }
 
 void Engine::noteOff(int pitch, int noteId)
@@ -379,6 +577,13 @@ void Engine::noteOff(int pitch, int noteId)
     bool found = false;
     if (noteId != -1) {
         for (Voice &voice : voices_) {
+            if (voice.pendingPitch >= 0 && voice.pendingNoteId == noteId) {
+                voice.pendingPitch = -1;
+                voice.pendingNoteId = -1;
+                voice.pendingVelocity = 0.f;
+                voice.pendingSerial = 0;
+                found = true;
+            }
             if (voice.held && voice.noteId == noteId) {
                 voice.held = false;
                 voice.env.gateOff();
@@ -388,6 +593,16 @@ void Engine::noteOff(int pitch, int noteId)
     }
     if (found)
         return;
+    bool canceledPending = false;
+    for (Voice &voice : voices_) {
+        if (voice.pendingPitch >= 0 && voice.pendingPitch == pitch) {
+            voice.pendingPitch = -1;
+            voice.pendingNoteId = -1;
+            voice.pendingVelocity = 0.f;
+            voice.pendingSerial = 0;
+            canceledPending = true;
+        }
+    }
     Voice *oldest = nullptr;
     for (Voice &voice : voices_) {
         if (voice.held && voice.pitch == pitch && (!oldest || voice.serial < oldest->serial))
@@ -396,6 +611,8 @@ void Engine::noteOff(int pitch, int noteId)
     if (oldest) {
         oldest->held = false;
         oldest->env.gateOff();
+    } else if (canceledPending) {
+        return;
     }
 }
 
@@ -416,6 +633,9 @@ bool Engine::render(float *left, float *right, int frames)
 
         bool sounding = false;
         for (int i = 0; i < count; ++i) {
+            const float waveBlend = waveBlend_;
+            if (waveBlend_ > 0.f)
+                waveBlend_ = std::max(0.f, waveBlend_ - waveStep_);
             float busLeft = 0.f;
             float busRight = 0.f;
             for (Voice &voice : voices_) {
@@ -430,41 +650,16 @@ bool Engine::render(float *left, float *right, int frames)
                     voice.phase2 -= 1.f;
                 float osc1;
                 float osc2;
-                switch (lastWave_) {
-                case 1:
-                    osc1 = sawWave(voice.phase1, voice.inc1);
-                    osc2 = pulseWave(voice.phase2, voice.inc2, 0.5f);
-                    break;
-                case 2:
-                    osc1 = pulseWave(voice.phase1, voice.inc1, 0.42f);
-                    osc2 = pulseWave(voice.phase2, voice.inc2, 0.58f);
-                    break;
-                case 3:
-                    osc1 = triangleWave(voice.phase1);
-                    osc2 = sawWave(voice.phase2, voice.inc2);
-                    break;
-                case 4:
-                    osc1 = sineWave(voice.phase1);
-                    osc2 = sineWave(voice.phase2);
-                    break;
-                case 5:
-                    osc1 = sawWave(voice.phase1, voice.inc1);
-                    osc2 = sineWave(voice.phase2);
-                    break;
-                case 6:
-                    osc1 = sawWave(voice.phase1, voice.inc1);
-                    osc2 = triangleWave(voice.phase2);
-                    break;
-                default:
-                    osc1 = sawWave(voice.phase1, voice.inc1);
-                    osc2 = sawWave(voice.phase2, voice.inc2);
-                    break;
+                oscillatorPair(lastWave_, voice.phase1, voice.inc1, voice.phase2, voice.inc2, osc1, osc2);
+                float mixed = mixOscillatorPair(lastWave_, osc1, osc2, lastSubTrim_);
+                if (waveBlend > 0.f && previousWave_ != lastWave_) {
+                    float old1;
+                    float old2;
+                    oscillatorPair(previousWave_, voice.phase1, voice.inc1, voice.phase2, voice.previousInc2,
+                                   old1, old2);
+                    const float oldMixed = mixOscillatorPair(previousWave_, old1, old2, lastSubTrim_);
+                    mixed += (oldMixed - mixed) * waveBlend;
                 }
-                float mixed;
-                if (lastWave_ == 5)
-                    mixed = osc1 * (1.f - lastSubTrim_) + osc2 * lastSubTrim_;
-                else
-                    mixed = 0.5f * (osc1 + osc2);
 
                 float voiceSignal = voice.highpass.highpass(mixed * kFilterInputGain);
                 if (driveActive_)
@@ -472,12 +667,12 @@ bool Engine::render(float *left, float *right, int frames)
                 voiceSignal = voice.filter.process(voiceSignal, voice.ladder) * voice.ladderMakeup;
 
                 if (crushActive_) {
-                    if (voice.crushCount <= 0) {
+                    if (voice.crushPhase >= 1.f) {
+                        voice.crushPhase -= 1.f;
                         voice.crushHold = quantize(voiceSignal, crushLevels_);
-                        voice.crushCount = crushHoldSamples_;
                     }
-                    --voice.crushCount;
                     voiceSignal = voice.crushHold;
+                    voice.crushPhase += 1.f / crushHoldSamples_;
                 }
 
                 const float amp = env * voice.velocityGain * voice.ageGain * kVoiceGain;
@@ -504,14 +699,10 @@ bool Engine::render(float *left, float *right, int frames)
 
             const float lowL = tiltLeft_.lowpass(outL);
             const float lowR = tiltRight_.lowpass(outR);
-            if (lastTilt_ > 0.f) {
-                outL += (lowL - outL) * lastTilt_;
-                outR += (lowR - outR) * lastTilt_;
-            } else if (lastTilt_ < 0.f) {
-                const float bright = -lastTilt_;
-                outL -= lowL * bright;
-                outR -= lowR * bright;
-            }
+            const float lowGain = 1.f + kTiltGain * lastTilt_;
+            const float highGain = 1.f - kTiltGain * lastTilt_;
+            outL = lowL * lowGain + (outL - lowL) * highGain;
+            outR = lowR * lowGain + (outR - lowR) * highGain;
 
             const float trim = lastLevel_ * kOutputTrim;
             outL = lab::dsp::softClip(outL * trim, 0.62f, 0.95f);
@@ -537,8 +728,16 @@ bool Engine::render(float *left, float *right, int frames)
             voice.highpass.reset();
             voice.filter.reset();
             voice.crushHold = 0.f;
-            voice.crushCount = 0;
+            voice.crushPhase = 0.f;
+            voice.pitch = -1;
+            voice.currentPitch = -1.f;
+            voice.pendingPitch = -1;
+            voice.pendingNoteId = -1;
+            voice.pendingVelocity = 0.f;
+            voice.pendingSerial = 0;
         }
+        previousWave_ = lastWave_;
+        waveBlend_ = 0.f;
         return true;
     }
     return false;

@@ -11,6 +11,7 @@ target_compile_features(lab_dsp INTERFACE cxx_std_20)
 
 # lab_vst: the VST3 side of a plug-in that is defined by a parameter table.
 add_library(lab_vst STATIC
+    vst/PageLock.cpp
     vst/ParamEffect.cpp
     vst/ParamTable.cpp
     vst/State.cpp
