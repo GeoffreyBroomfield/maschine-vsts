@@ -3,9 +3,9 @@
 
 The PANEL page (PanelPage.lua) shows pictures/ in its FACE and VU modes:
 
-- <key>-art-left.png and <key>-art-right.png — 480 x 155 faceplate halves for the display band
+- <key>-art-left.png and <key>-art-right.png — 480 x 171 faceplate halves for the display band
   between the head row and the parameter bar: four knobs per display at x = 60, 180, 300, 420,
-  knob centre y = 82 below the head row, and the meter slot near the bottom edge;
+  knob centre y = 88 below the head row, and the meter slot near the bottom edge;
 - <key>-knob.png — the 64-frame, 66 x 66 knob strip that PanelPage.lua draws over the faceplate.
 
 The slot-stack icons under icons/ are cut from the older 960 x 237 faceplate: four knobs per
@@ -42,9 +42,9 @@ WIN_Y, WIN_W, WIN_H = 192, 80, 24
 FRAMES = 64
 FRAME = 66
 
-ART_W, ART_H = 960, 155
-ART_KNOB_Y = 82
-STRIP_X, STRIP_W, STRIP_Y, STRIP_H = 24, 432, 129, 18
+ART_W, ART_H = 960, 171
+ART_KNOB_Y = 88
+STRIP_X, STRIP_W, STRIP_Y, STRIP_H = 24, 432, 141, 18
 
 
 def find_font(*names: str) -> str:

@@ -17,7 +17,7 @@ Screen button 4 cycles three modes, named on the button:
   value, modulation included; a page with fewer than eight parameters leaves the unused knob positions empty.
 - **PLAIN** — the plug-in's name over the parameter bar, nothing else.
 - **VU** — the plug-in's name over a large level meter: a wide bar and a peak bar per display, left channel on the
-  left, right channel on the right.
+  left, right channel on the right, with the -60 dB and 0 dB ends of the scale under them.
 
 The level bars take `Sound:getLevel()` of the focused sound, scaled to dB the way Maschine's own level meter page
 scales it (`NI.UTILS.LevelScale.convertLevelTodBNormalized`), rise at once and fall in the page's timer (25 ticks a
@@ -32,8 +32,9 @@ already holds the three copied built-in files (or against `Built-in/3.7.3` when 
 
 `panel_art.py` draws the pictures and the icons:
 
-- `pictures/<key>-art-left.png` and `pictures/<key>-art-right.png` — 480 × 155 faceplate halves, drawn at two
-  times size and downsampled: the wordmark, the brand line, the plug-in's motif and the knob tick rings;
+- `pictures/<key>-art-left.png` and `pictures/<key>-art-right.png` — 480 × 171 faceplate halves, the whole band
+  between the head row and the parameter bar, drawn at two times size and downsampled: the wordmark, the brand
+  line, the plug-in's motif and the knob tick rings;
 - `pictures/<key>-knob.png` — the 64-frame, 66 × 66 knob strip the page draws over the faceplate;
 - `icons/<Plugin>/MST_plugin_v2.png` (127 × 70) and `MST_artwork_v2.png` (134 × 66) — the slot-stack and browser
   icons, cut from the older 960 × 237 faceplate.

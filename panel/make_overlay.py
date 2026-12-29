@@ -104,8 +104,8 @@ css += ["}", "",
 
 pictures = set()
 
-# The faceplate: a 480 x 155 picture per display, in the band between the head row and the parameter bar.
-css += ["// Faceplate", "Label.PanelArt", "{", "    width: 480;", "    height: 155;", "}", ""]
+# The faceplate: a 480 x 171 picture per display, the whole band between the head row and the parameter bar.
+css += ["// Faceplate", "Label.PanelArt", "{", "    width: 480;", "    height: 171;", "}", ""]
 for key in PANELS:
     for side in ("Left", "Right"):
         file = f"{key}-art-{side.lower()}.png"
@@ -126,17 +126,26 @@ css += [""]
 
 # The plug-in name, centred in PLAIN mode and large above the meters in VU mode.
 css += ["// Title", "MultilineLabel#PanelTitle", "{",
-        "    width: 480;", "    height: 155;", "    font-name: $fontPragmatica;", "    font-size: 30;",
+        "    width: 480;", "    height: 171;", "    font-name: $fontPragmatica;", "    font-size: 30;",
         "    foreground-color: $colorWhite;", "    horizontal-alignment: center;",
         "    vertical-alignment: center;", "}", "",
         "MultilineLabel#PanelVuTitle", "{",
-        "    width: 480;", "    height: 50;", "    font-name: $fontPragmatica;", "    font-size: 32;",
+        "    width: 480;", "    height: 48;", "    font-name: $fontPragmatica;", "    font-size: 30;",
         "    foreground-color: $colorWhite;", "    horizontal-alignment: center;",
         "    vertical-alignment: center;", "}", "",
         "// Channel captions over the large level bars of VU mode",
         "Label#PanelVuCaptionLeft,", "Label#PanelVuCaptionRight", "{",
         "    width: 200;", "    height: 14;", "    font-name: $fontPragmatica;", "    font-size: 11;",
         "    foreground-color: rgba(255, 255, 255, 130);", "    horizontal-alignment: left;",
+        "    vertical-alignment: center;", "}", "",
+        "// The two ends of the meter's scale, under the peak bars",
+        "Label#PanelVuScaleMinLeft,", "Label#PanelVuScaleMinRight", "{",
+        "    width: 80;", "    height: 14;", "    font-name: $fontPragmatica;", "    font-size: 11;",
+        "    foreground-color: rgba(255, 255, 255, 110);", "    horizontal-alignment: left;",
+        "    vertical-alignment: center;", "}", "",
+        "Label#PanelVuScaleMaxLeft,", "Label#PanelVuScaleMaxRight", "{",
+        "    width: 80;", "    height: 14;", "    font-name: $fontPragmatica;", "    font-size: 11;",
+        "    foreground-color: rgba(255, 255, 255, 110);", "    horizontal-alignment: right;",
         "    vertical-alignment: center;", "}", ""]
 
 
@@ -154,8 +163,8 @@ def bar_rule(names, width, height, background, border, indicator):
 # The level bars: thin ones in the faceplate's slots (FACE), large ones in VU mode.
 css += ["// Level bars"]
 css += bar_rule(["PanelVuStripLeft", "PanelVuStripRight"], 432, 12, "no", "no", 8)
-css += bar_rule(["PanelVuLiveLeft", "PanelVuLiveRight"], 432, 30, "rgb(20, 20, 24)", "rgb(46, 46, 52)", 22)
-css += bar_rule(["PanelVuPeakLeft", "PanelVuPeakRight"], 432, 10, "no", "no", 6)
+css += bar_rule(["PanelVuLiveLeft", "PanelVuLiveRight"], 432, 56, "rgb(20, 20, 24)", "rgb(46, 46, 52)", 48)
+css += bar_rule(["PanelVuPeakLeft", "PanelVuPeakRight"], 432, 12, "no", "no", 8)
 for key in PANELS:
     css += [f"ProgressBar#{name}[panel={key}] Label#indicator" + ("," if i < len(BARS) - 1 else "")
             for i, name in enumerate(BARS)]

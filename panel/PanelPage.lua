@@ -41,18 +41,22 @@ local BUTTON_INDEX_PREVIOUS = 5
 local BUTTON_INDEX_NEXT = 6
 local POLL_TICKS = 2            -- the controller timer runs at 50 ticks a second
 
--- Geometry, in screen coordinates of one display. The faceplate pictures are 480 x 155 in the band below the
--- 35 pixel head row: the knobs sit at the four encoder columns and the level bars in the slots at its bottom edge.
+-- Geometry, in screen coordinates of one display. The faceplate pictures are 480 x 171 in the band below the
+-- 35 pixel head row, which is all of the display the parameter bar leaves: the knobs sit at the four encoder
+-- columns and the level bars in the slots at the band's bottom edge.
 local HEAD_HEIGHT = 35
 local COLUMN_WIDTH = 120        -- one encoder
 local KNOB_SIZE = 66            -- one frame of a knob strip
-local KNOB_Y = 84               -- top of a knob
+local KNOB_Y = 90               -- top of a knob
 local BAR_X = 24
-local STRIP_Y = 167             -- top of a thin level bar in the faceplate slot
-local LIVE_Y = 112              -- top of a large level bar in VU mode
-local PEAK_Y = 152
-local VU_TITLE_Y = 46
-local VU_CAPTION_Y = 95
+local BAR_WIDTH = 432
+local STRIP_Y = 179             -- top of a thin level bar in the faceplate slot
+local LIVE_Y = 108              -- top of a large level bar in VU mode
+local PEAK_Y = 170
+local VU_TITLE_Y = 40
+local VU_CAPTION_Y = 90
+local VU_SCALE_Y = 186          -- the -60 dB .. 0 dB legend under the peak bars
+local VU_SCALE_WIDTH = 80
 local FRAMES = 64
 
 -- How fast a level bar falls, in normalised units per timer tick
@@ -189,6 +193,19 @@ function PanelPage:setupScreen()
     self.VuCaptionRight = self:addLabel(self.Screen.ScreenRight, "PanelVuCaptionRight", "", BAR_X, VU_CAPTION_Y)
     self.VuCaptionRight:setText("RIGHT")
 
+    -- VU: the ends of the meter's scale, under the peak bars
+    self.VuScale = {}
+    for _, Side in ipairs({ self.Screen.ScreenLeft, self.Screen.ScreenRight }) do
+        local Name = Side == self.Screen.ScreenLeft and "Left" or "Right"
+        local Min = self:addLabel(Side, "PanelVuScaleMin"..Name, "", BAR_X, VU_SCALE_Y)
+        Min:setText("-60 dB")
+        local Max = self:addLabel(Side, "PanelVuScaleMax"..Name, "",
+            BAR_X + BAR_WIDTH - VU_SCALE_WIDTH, VU_SCALE_Y)
+        Max:setText("0 dB")
+        self.VuScale[#self.VuScale + 1] = Min
+        self.VuScale[#self.VuScale + 1] = Max
+    end
+
     Table = NI.GUI.insertBar(self.Screen.ScreenLeft, "PanelTable")
     Table:style(NI.GUI.ALIGN_WIDGET_DOWN, "")
     Table:setNoAlign(true)
@@ -261,6 +278,9 @@ function PanelPage:applyMode()
     self.VuTitle:setVisible(VU)
     self.VuCaptionLeft:setVisible(VU)
     self.VuCaptionRight:setVisible(VU)
+    for _, Label in ipairs(self.VuScale) do
+        Label:setVisible(VU)
+    end
     self.ArtLeft:setVisible(Face)
     self.ArtRight:setVisible(Face)
     self.KnobShown = {}
