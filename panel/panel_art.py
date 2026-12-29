@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-"""Draw the Maschine+ panel pictures and slot-stack icons for the six custom VSTs.
+"""Draw the slot-stack and browser icons for the six custom VSTs.
 
-The PANEL page (PanelPage.lua) shows pictures/ in its FACE and VU modes:
-
-- <key>-art-left.png and <key>-art-right.png — 480 x 171 faceplate halves for the display band
-  between the head row and the parameter bar: four knobs per display at x = 60, 180, 300, 420,
-  knob centre y = 88 below the head row, and the meter slot near the bottom edge;
-- <key>-knob.png — the 64-frame, 66 x 66 knob strip that PanelPage.lua draws over the faceplate.
-
-The slot-stack icons under icons/ are cut from the older 960 x 237 faceplate: four knobs per
-display at x = 60, 180, 300, 420, knob centre y = 124.
+The PANEL page's FACE is built from native Maschine widgets in PanelPage.lua and PanelPage.txt, so it uses no
+faceplate or knob bitmaps. The slot-stack icons under icons/ are still PNGs, cut from the 960 x 237 faceplate
+with four knobs per display at x = 60, 180, 300, 420, knob centre y = 124.
 """
 
 from __future__ import annotations
@@ -611,14 +605,9 @@ def render_knob_strip(accent: str, body: str) -> Image.Image:
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     for key, spec in SPECS.items():
         full = make_base(spec)
         make_icons(key, full, spec)
-        art = make_art(spec)
-        art.crop((0, 0, 480, ART_H)).save(OUT / f"{key}-art-left.png")
-        art.crop((480, 0, 960, ART_H)).save(OUT / f"{key}-art-right.png")
-        render_knob_strip(spec["knob_accent"], spec["knob_body"]).save(OUT / f"{key}-knob.png")
         print("wrote", key, flush=True)
 
 

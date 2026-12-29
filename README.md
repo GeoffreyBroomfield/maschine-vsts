@@ -8,8 +8,8 @@ DSP engine behind it.
 
 The vendor name the unit lists them under is `Geoffrey Broomfield`; every bundle is version 1.0.0.
 
-The [`panel/`](panel/README.md) folder puts the MASCHINE+ PANEL page — a faceplate, knobs and audio level bars in
-three modes — and the slot-stack icons on the unit for all six.
+The [`panel/`](panel/README.md) folder puts the MASCHINE+ PANEL page — a native segmented face, an animated motif
+and audio level bars in three modes — and the slot-stack icons on the unit for all six.
 
 The common VST helpers under `common/` and the build files under `cmake/`, `docker/`, `tools/` and `tests/` come
 from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see [LICENSE.txt](LICENSE.txt) and
@@ -18,11 +18,7 @@ table are this repository's own.
 
 ## Screenshots
 
-![LowEnd on the MASCHINE+ displays](screenshots/lowend-on-the-unit.png)
-
-The six PANEL faceplates, drawn by `panel/panel_art.py`:
-
-![The six PANEL faceplates](screenshots/panels.png)
+![The native PANEL face on the MASCHINE+ displays](screenshots/native-panel-on-the-unit.png)
 
 ## The plug-ins
 

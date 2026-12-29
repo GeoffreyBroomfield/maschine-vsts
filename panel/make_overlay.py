@@ -14,12 +14,11 @@ already has them, else from Built-in):
 - the skin's root imports the stylesheet.
 
 The eight parameters of the plug-in page are drawn with Maschine's own parameter widgets (names, values and units
-from the plug-in) in every mode. The pictures in pictures/ are the faceplate halves, the knob strips and the
-styles for the level bars PanelPage.lua shows in its FACE and VU modes. To add a panel, add the plug-in's key to
-PANELS and draw its pictures with panel_art.py.
+from the plug-in) in every mode. The FACE is built from native labels, rules and segments (PanelPage.txt); the
+VU mode uses native level bars. To add a panel, add the plug-in's key to PANELS and its subtitle/motif to
+PanelPage.lua.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -36,10 +35,7 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 # digits only. PanelPage.lua looks the key up in the stylesheet's Bar#PanelTable (property panel-<key>).
 PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble"]
 
-PICTURES = "Maschine/HW/MH1071/Panel/"
-FRAMES = 64
-
-# The level bar of each panel, the plug-in's accent colour from panel_art.py SPECS (knob_accent).
+# The accent colour of each panel.
 ACCENTS = {
     "afterglow": "rgb(255, 154, 92)",
     "soulchords": "rgb(199, 154, 63)",
@@ -49,9 +45,8 @@ ACCENTS = {
     "rumble": "rgb(95, 211, 196)",
 }
 
-# The progress bars: the two thin ones in the faceplate's slots, and the four large ones of VU mode.
-BARS = ["PanelVuStripLeft", "PanelVuStripRight", "PanelVuLiveLeft", "PanelVuLiveRight",
-        "PanelVuPeakLeft", "PanelVuPeakRight"]
+# The four large progress bars of VU mode.
+BARS = ["PanelVuLiveLeft", "PanelVuLiveRight", "PanelVuPeakLeft", "PanelVuPeakRight"]
 
 # Page ids that exist in Maschine and that no page of Maschine+ uses. The first one that the controller script does
 # not register yet is taken, so the PANEL page works next to other added pages.
@@ -102,27 +97,58 @@ css += ["}", "",
         "    outer-margin-top: 1;",
         "}", ""]
 
-pictures = set()
-
-# The faceplate: a 480 x 171 picture per display, the whole band between the head row and the parameter bar.
-css += ["// Faceplate", "Label.PanelArt", "{", "    width: 480;", "    height: 171;", "}", ""]
+# The native face: flat panels, rules, gauges, meters and text. No faceplate or knob bitmaps are used.
+# Width and height live here: a style rule matched after a widget is positioned can replace imperative sizes.
+css += [
+    "// Native FACE band",
+    "Label.PanelFaceBG", "{", "    width: 480;", "    height: 171;", "    background-color: rgb(13, 16, 20);", "}", "",
+    "Label.PanelRule", "{", "    width: 432;", "    height: 1;", "    background-color: rgb(42, 50, 61);", "}", "",
+    "Label.PanelGrid", "{", "    width: 1;", "    height: 119;", "    background-color: rgb(24, 29, 36);", "}", "",
+    "Label.PanelGaugeEdge", "{", "    width: 46;", "    height: 57;", "    background-color: rgb(43, 52, 63);", "}", "",
+    "Label.PanelGaugeBack", "{", "    width: 44;", "    height: 55;", "    background-color: rgb(15, 19, 25);", "}", "",
+    "Label.PanelSegment", "{", "    width: 26;", "    height: 3;", "    background-color: rgb(30, 37, 47);", "}", "",
+    "Label.PanelSegmentOn", "{", "    width: 26;", "    height: 3;", "}", "",
+    "Label.PanelMeter", "{", "    width: 8;", "    height: 9;", "    background-color: rgb(30, 37, 47);", "}", "",
+    "Label.PanelMeterOn", "{", "    width: 8;", "    height: 9;", "}", "",
+    "Label.PanelStripe", "{", "    width: 3;", "    height: 35;", "}", "",
+    "Label.PanelGaugeZero", "{", "    width: 26;", "    height: 1;", "}", "",
+    "Label.PanelGaugeMark", "{", "    width: 3;", "    height: 3;", "}", "",
+    "Label.PanelMotifH", "{", "    width: 15;", "    height: 2;", "}", "",
+    "Label.PanelMotifV", "{", "    width: 2;", "    height: 2;", "}", "",
+]
 for key in PANELS:
-    for side in ("Left", "Right"):
-        file = f"{key}-art-{side.lower()}.png"
-        pictures.add(file)
-        css += [f"Label#PanelArt{side}[panel={key}]", "{", f'    image: url("{PICTURES}{file}");', "}", ""]
+    accent = ACCENTS[key]
+    css += [f"Label.PanelStripe[panel={key}],",
+            f"Label.PanelGaugeZero[panel={key}],",
+            f"Label.PanelGaugeMark[panel={key}],",
+            f"Label.PanelMotifH[panel={key}],",
+            f"Label.PanelMotifV[panel={key}],",
+            f"Label.PanelSegmentOn[panel={key}],",
+            f"Label.PanelMeterOn[panel={key}]",
+            "{", f"    background-color: {accent};", "}", "",
+            f"Label.PanelFaceSubtitle[panel={key}]", "{", f"    foreground-color: {accent};", "}", ""]
 
-# The knobs: one 64-frame strip per plug-in, drawn over the faceplate.
-css += ["// Knobs", "Label.PanelKnob", "{", "    width: 66;", "    height: 66;", "}", ""]
-for key in PANELS:
-    file = f"{key}-knob.png"
-    pictures.add(file)
-    # no animation-index here: a rule this specific would win over the [frame=...] rules below
-    css += [f"Label.PanelKnob[panel={key}]", "{", f'    image: url("{PICTURES}{file}");',
-            f"    animations: {FRAMES};", "}", ""]
-css += ["// One rule per frame. Attribute values must be identifiers, hence f0 .. f63."]
-css += [f"Label.PanelKnob[frame=f{n}] {{ animation-index: {n}; }}" for n in range(FRAMES)]
-css += [""]
+# The face title, subtitle and brand line.
+css += ["// Face title",
+        "Label.PanelFaceName", "{",
+        "    width: 230;", "    height: 30;",
+        "    font-name: $fontPragmatica;", "    font-size: 30;",
+        "    foreground-color: rgb(240, 235, 227);", "    horizontal-alignment: left;",
+        "    vertical-alignment: center;", "}", "",
+        "Label.PanelFaceSubtitle", "{",
+        "    width: 260;", "    height: 12;",
+        "    font-name: $fontRobotoMonoBold;", "    font-size: 8;",
+        "    horizontal-alignment: left;", "    vertical-alignment: center;", "}", "",
+        "Label.PanelBrandName", "{",
+        "    width: 180;", "    height: 11;",
+        "    font-name: $fontRobotoMonoMedium;", "    font-size: 7;",
+        "    foreground-color: rgb(150, 160, 172);", "    horizontal-alignment: right;",
+        "    vertical-alignment: center;", "}", "",
+        "Label.PanelBrandSub", "{",
+        "    width: 180;", "    height: 11;",
+        "    font-name: $fontRobotoMonoMedium;", "    font-size: 7;",
+        "    foreground-color: rgb(92, 102, 116);", "    horizontal-alignment: right;",
+        "    vertical-alignment: center;", "}", ""]
 
 # The plug-in name, centred in PLAIN mode and large above the meters in VU mode.
 css += ["// Title", "MultilineLabel#PanelTitle", "{",
@@ -160,9 +186,8 @@ def bar_rule(names, width, height, background, border, indicator):
     return lines
 
 
-# The level bars: thin ones in the faceplate's slots (FACE), large ones in VU mode.
+# The level bars of VU mode; the native FACE meter uses the labels above.
 css += ["// Level bars"]
-css += bar_rule(["PanelVuStripLeft", "PanelVuStripRight"], 432, 12, "no", "no", 8)
 css += bar_rule(["PanelVuLiveLeft", "PanelVuLiveRight"], 432, 56, "rgb(20, 20, 24)", "rgb(46, 46, 52)", 48)
 css += bar_rule(["PanelVuPeakLeft", "PanelVuPeakRight"], 432, 12, "no", "no", 8)
 for key in PANELS:
@@ -171,10 +196,6 @@ for key in PANELS:
     css += ["{", f"    background-color: {ACCENTS[key]};", "}", ""]
 
 write(STYLES + "PanelPage.txt", "\n".join(css) + "\n")
-
-(custom / "pictures" / PICTURES).mkdir(parents=True, exist_ok=True)
-for file in sorted(pictures):
-    shutil.copy(here / "pictures" / file, custom / "pictures" / PICTURES / file)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Controller: register the page
