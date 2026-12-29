@@ -33,10 +33,10 @@ button 4, and the skin's root imports the stylesheet. It is meant to be run agai
 already holds the three copied built-in files (or against `Built-in/3.7.3` when starting fresh).
 
 `panel_art.py` draws the slot-stack and browser icons: `icons/<Plugin>/MST_plugin_v2.png` (127 × 70) and
-`MST_artwork_v2.png` (134 × 66). Run it with the workspace Python (Pillow is installed there):
+`MST_artwork_v2.png` (134 × 66). Run it with a Python that has Pillow installed:
 
 ```powershell
-E:\website\.venv\Scripts\python.exe panel_art.py
+python panel_art.py
 ```
 
 The fonts are looked up by name: the Windows fonts the icon art was designed with (`bahnschrift.ttf`,
