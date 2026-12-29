@@ -117,6 +117,9 @@ void Engine::startNote(int pitch, float velocity)
     pitchEgEnv_ = 1.f;
     filterEnv_ = 1.f;
     clickEnv_ = 1.f;
+    // LowEnd is one voice. A new note must cut the previous note's amplitude release,
+    // not retrigger its attack from whatever release level was still sounding.
+    env_.reset();
     env_.gateOn();
     active_ = true;
     held_ = true;
