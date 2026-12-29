@@ -99,6 +99,7 @@ local SUBTITLES = {
     lowend = "BASS ENGINE",
     pump = "TEMPO DUCKING",
     rumble = "FDN REVERB",
+    snarl = "WAVETABLE SYNTHESIZER",
 }
 
 local Table = nil               -- the widget that carries the panel-<key> properties

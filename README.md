@@ -1,6 +1,6 @@
 # Maschine+ lightweight VSTs
 
-Six small VST3 plug-ins for the Native Instruments MASCHINE+: four instruments and two effects. They are built
+Seven small VST3 plug-ins for the Native Instruments MASCHINE+: five instruments and two effects. They are built
 for the unit itself — an Intel Atom E3940, 3.7 GB RAM, no AVX — and for the way MASCHINE+ hosts a plug-in: it puts
 the parameters on its knobs and displays and never opens an editor. None of these has a GUI. Each one is a
 single-component VST3 (processor and edit controller in one object) built from a parameter table, with a plain C++
@@ -9,11 +9,11 @@ DSP engine behind it.
 The vendor name the unit lists them under is `Geoffrey Broomfield`; every bundle is version 1.0.0.
 
 The [`panel/`](panel/README.md) folder puts the MASCHINE+ PANEL page — a native segmented face and audio level
-bars in three modes — and the slot-stack icons on the unit for all six.
+bars in three modes — and the slot-stack icons on the unit for all seven.
 
 The common VST helpers under `common/` and the build files under `cmake/`, `docker/`, `tools/` and `tests/` come
 from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see [LICENSE.txt](LICENSE.txt) and
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). The six plug-ins and the additions to the parameter display
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). The seven plug-ins and the additions to the parameter display
 table are this repository's own.
 
 ## Screenshots
@@ -103,6 +103,42 @@ decaying tail.
 | Width | 0 – 100 % | 50 % |
 | Attack | 1 – 250 ms | 2 ms |
 | Level | 0 – 1 gain, shown in dB | 0.78 |
+
+### Snarl — instrument, 8 voices, two parameter pages
+
+A wavetable synth built for the two-display problem: a small bank of bold tables, one shape/motion page and one
+envelope page. Seven banks — Basic, Pulse, Sync, Saw, Formant, Growl and Fold — each morph across eight frames
+with Morph. The tables are band-limited at 128 harmonics and shared across instances. Growl and Formant are the
+talking-bass end; Pulse, Sync, Saw and Fold cover electro stabs, leads and gritty basses; Basic is the plain
+shapes.
+
+Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
+Sub adds a clean sine an octave below the note after the filter. Drive saturates before the 24 dB ladder filter.
+The LFO is tempo-synced to the host (1/1 through 1/32, with triplets) and moves Morph and Cutoff together; LFO
+Shape chooses sine, triangle, saw or square. The ADSR drives the amplifier and, through Filter EG, the cutoff
+(±4 octaves); the filter also tracks the keyboard lightly. No delay or reverb: pair it with Rumble.
+
+For a wub, start on Growl or Formant with Drive high, Cutoff low, LFO Rate at 1/8 or 1/16, and LFO Depth around
+60–80%. For a pluck or stab, use Saw or Sync, a short Decay, low Sustain and a positive Filter EG.
+
+| Page | Parameter | Range | Default |
+| --- | --- | --- | --- |
+| 1 | Wave | Basic, Pulse, Sync, Saw, Formant, Growl, Fold | Saw |
+| 1 | Morph | 0 – 100 % | 35 % |
+| 1 | Cutoff | 80 Hz – 14 kHz | 3.5 kHz |
+| 1 | Resonance | 0 – 100 % | 15 % |
+| 1 | Drive | 0 – 100 % | 15 % |
+| 1 | Unison | 0 – 100 % | 35 % |
+| 1 | Sub | 0 – 100 % | 15 % |
+| 1 | Level | 0 – 1 gain, shown in dB | 0.78 |
+| 2 | LFO Rate | 1/1, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 | 1/8 |
+| 2 | LFO Depth | 0 – 100 % | 0 % |
+| 2 | LFO Shape | Sine, Tri, Saw, Square | Sine |
+| 2 | Filter EG | −100 – +100 % | +25 % |
+| 2 | Attack | 1 ms – 2 s | 4 ms |
+| 2 | Decay | 5 ms – 4 s | 400 ms |
+| 2 | Sustain | 0 – 100 % | 55 % |
+| 2 | Release | 10 ms – 5 s | 250 ms |
 
 ### LowEnd — instrument, one voice, three parameter pages
 
@@ -195,7 +231,7 @@ Mix.
 common/dsp/     DSP building blocks shared by the engines, header-only, no VST3 dependency: Envelope, LadderFilter,
                 Saw, Smoother, OnePole, DelayLine, Allpass, Halfband, EnvelopeFollower, SlowRandom, Random,
                 Saturation, Denormals, Simd, Math
-common/vst/     the VST3 side shared by the six:
+common/vst/     the VST3 side shared by the seven:
                   ParamTable   parameter scales (linear, exponential, squared) and display/parse of value strings
                                ("1.2 kHz", "12 ms", "-6.0 dB", "C#", choice labels)
                   ParamEffect  SingleComponentEffect base: parameters from the table, display strings, state,
@@ -312,7 +348,7 @@ Three more scripts live in `tools/`, written for the work they measure:
 ## Install on the unit
 
 Copy each `.vst3` directory to `/run/media/mmcblk0p1/Native Instruments/VST/` on the unit, switch **Custom VSTs**
-on under Settings > Advanced if it is off, and rescan. The six show up under vendor `Geoffrey Broomfield`.
+on under Settings > Advanced if it is off, and rescan. The seven show up under vendor `Geoffrey Broomfield`.
 
 The panel overlay is separate: `panel/make_overlay.py` writes the page and its stylesheet into a Custom Resources
 overlay. [panel/README.md](panel/README.md) has the details.

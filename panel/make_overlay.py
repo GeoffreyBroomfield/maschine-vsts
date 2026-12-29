@@ -32,7 +32,7 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 
 # The plug-ins that have a panel. The key is the plug-in's name as Maschine shows it, in lower case, letters and
 # digits only. PanelPage.lua looks the key up in the stylesheet's Bar#PanelTable (property panel-<key>).
-PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble"]
+PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble", "snarl"]
 
 # The accent colour of each panel.
 ACCENTS = {
@@ -42,6 +42,7 @@ ACCENTS = {
     "lowend": "rgb(255, 122, 45)",
     "pump": "rgb(255, 74, 61)",
     "rumble": "rgb(95, 211, 196)",
+    "snarl": "rgb(255, 79, 163)",
 }
 
 # The four large progress bars of VU mode.

@@ -7,6 +7,8 @@
 #include "AfterglowEngine.h"
 #include "AfterglowWaves.h"
 #include "LowEndEngine.h"
+#include "SnarlEngine.h"
+#include "SnarlWavetable.h"
 
 #include "dsp/Allpass.h"
 #include "dsp/DelayLine.h"
@@ -538,6 +540,111 @@ void testAfterglowVoiceSteal()
     CHECK(peak > 0.01f);
 }
 
+void testSnarl()
+{
+    const snarl::WavetableSet &tables = snarl::wavetables();
+    bool finiteTables = true;
+    float tablePeak = 0.f;
+    for (int bank = 0; bank < snarl::kNumBanks; ++bank) {
+        for (int frame = 0; frame < snarl::kNumFrames; ++frame) {
+            for (int mip = 0; mip < snarl::kNumMips; ++mip) {
+                const float *table = tables.table(bank, frame, mip);
+                for (int i = 0; i <= snarl::kTableSize; ++i) {
+                    finiteTables = finiteTables && std::isfinite(table[i]);
+                    tablePeak = std::max(tablePeak, std::fabs(table[i]));
+                }
+            }
+        }
+    }
+    CHECK(finiteTables);
+    CHECK(tablePeak > 0.8f && tablePeak < 0.95f);
+    CHECK(snarl::mipForIncrement(0.001f) == 0);
+    CHECK(snarl::mipForIncrement(0.45f) == snarl::kNumMips - 1);
+
+    std::vector<float> left(512), right(512);
+    for (int bank = 0; bank < snarl::kNumBanks; ++bank) {
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        snarl::Settings settings;
+        settings.wave = static_cast<float>(bank);
+        settings.morph = 0.5f;
+        settings.cutoffHz = 2800.f;
+        settings.drive = 0.5f;
+        settings.unison = 0.6f;
+        settings.lfoDepth = 0.6f;
+        settings.attackSeconds = 0.002f;
+        settings.decaySeconds = 0.25f;
+        settings.sustain = 0.5f;
+        settings.releaseSeconds = 0.1f;
+        engine.setSettings(settings);
+        engine.noteOn(45, 1, 0.9f);
+
+        float peak = 0.f;
+        bool finite = true;
+        bool any = false;
+        for (int block = 0; block < 8; ++block) {
+            engine.render(left.data(), right.data(), 256);
+            for (int i = 0; i < 256; ++i) {
+                finite = finite && std::isfinite(left[i]) && std::isfinite(right[i]);
+                peak = std::max(peak, std::max(std::fabs(left[i]), std::fabs(right[i])));
+                any = any || std::fabs(left[i]) > 1e-4f;
+            }
+        }
+        CHECK(finite);
+        CHECK(any);
+        CHECK(peak > 0.01f && peak < 1.f);
+
+        engine.noteOff(45, 1);
+        bool slept = false;
+        for (int block = 0; block < 300 && !slept; ++block)
+            slept = engine.render(left.data(), right.data(), 512);
+        CHECK(slept);
+        std::fill(left.begin(), left.end(), 1.f);
+        std::fill(right.begin(), right.end(), 1.f);
+        CHECK(engine.render(left.data(), right.data(), 512));
+        bool zeros = true;
+        for (int i = 0; i < 512; ++i)
+            zeros = zeros && left[i] == 0.f && right[i] == 0.f;
+        CHECK(zeros);
+    }
+
+    // Extremes: top of the keyboard, full resonance and drive, full LFO depth.
+    snarl::Engine extreme;
+    extreme.prepare(48000.0);
+    snarl::Settings hot;
+    hot.wave = 5.f;
+    hot.morph = 0.85f;
+    hot.cutoffHz = 12000.f;
+    hot.resonance = 1.f;
+    hot.drive = 1.f;
+    hot.unison = 1.f;
+    hot.sub = 1.f;
+    hot.lfoDepth = 1.f;
+    hot.lfoRate = 5.f;
+    hot.lfoShape = 3.f;
+    hot.filterEg = 1.f;
+    hot.attackSeconds = 0.001f;
+    hot.decaySeconds = 0.01f;
+    hot.sustain = 1.f;
+    hot.releaseSeconds = 0.02f;
+    extreme.setSettings(hot);
+    extreme.setTransport(174.f, true, 12.5, true);
+    extreme.noteOn(96, 1, 1.f);
+    extreme.noteOn(60, 2, 1.f);
+    bool extremeFinite = true;
+    bool stereoDifferent = false;
+    for (int block = 0; block < 30; ++block) {
+        extreme.render(left.data(), right.data(), 512);
+        for (int i = 0; i < 512; ++i) {
+            extremeFinite = extremeFinite && std::isfinite(left[i]) && std::isfinite(right[i]);
+            stereoDifferent = stereoDifferent || std::fabs(left[i] - right[i]) > 1e-5f;
+            CHECK(std::fabs(left[i]) <= 1.f && std::fabs(right[i]) <= 1.f);
+        }
+    }
+    CHECK(extremeFinite);
+    CHECK(stereoDifferent);
+}
+
 } // namespace
 
 int main()
@@ -556,6 +663,7 @@ int main()
     testLowEndModes();
     testAfterglowWaves();
     testAfterglowVoiceSteal();
+    testSnarl();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;
 }

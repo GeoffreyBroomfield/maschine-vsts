@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the slot-stack and browser icons for the six custom VSTs.
+"""Draw the slot-stack and browser icons for the seven custom VSTs.
 
 The PANEL page's FACE is built from native Maschine widgets in PanelPage.lua and PanelPage.txt and uses no
 bitmaps. The slot-stack icons under icons/ are PNGs, cut from the 960 x 237 faceplate with four knobs per display
@@ -349,6 +349,15 @@ def rumble_base():
     return base, ov
 
 
+def snarl_base():
+    base = gradient_plate("#1b0e16", "#250d1c", "#ff4fa3", glow_xy=(800, 70), glow_r=250, grain=0.05)
+    ov = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    for i in range(7):
+        x = 560 + i * 52
+        draw_waveform(ov, x, x + 76, 76, 10, 1.4 + i * 0.25, "#ff7ac0", 1.1, kind="saw", glow=True)
+    return base, ov
+
+
 def make_base(spec):
     return finish_panel(spec)
 
@@ -440,6 +449,16 @@ def pump_art():
     draw_waveform(ov, 507, 818, 22, 11, 2.0, "#ff5a45", 1.4, kind="pump", glow=True)
     for x in (507, 662, 818):
         soft_line(ov, [(x, 10), (x, 36)], "#ffb16b", 0.8, alpha=95)
+    return base, ov
+
+
+def snarl_art():
+    base = gradient_plate("#1b0e16", "#250d1c", "#ff4fa3", glow_xy=(760, 28), glow_r=215, grain=0.05,
+                          size=(ART_W, ART_H))
+    ov = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    for i in range(7):
+        x = 505 + i * 44
+        draw_waveform(ov, x, x + 64, 20, 9, 1.4 + i * 0.25, "#ff7ac0", 1.0, kind="saw", glow=True)
     return base, ov
 
 
@@ -570,6 +589,13 @@ SPECS = {
         "knobs": ["SIZE", "DECAY", "TONE", "PREDELAY", "DRIVE", "WIDTH", "MIX", "LEVEL"],
         "art_base": rumble_art, "base": rumble_base, "knob_accent": "#5fd3c4", "knob_body": "#182a28", "accent_ring": True,
     },
+    "snarl": {
+        "name": "SNARL", "subtitle": "WAVETABLE SYNTHESIZER", "word_size": 31,
+        "ink": "#ffe4f1", "sub_ink": "#f2a7c8", "accent": "#ff4fa3", "text": "rgb(255, 190, 220)",
+        "sections": [("OSC", 0, 1), ("TONE", 2, 4), ("VOICE", 5, 6), ("OUT", 7, 7)],
+        "knobs": ["WAVE", "MORPH", "CUTOFF", "RESO", "DRIVE", "UNISON", "SUB", "LEVEL"],
+        "art_base": snarl_art, "base": snarl_base, "knob_accent": "#ff4fa3", "knob_body": "#24141f", "accent_ring": True,
+    },
 }
 
 
@@ -580,6 +606,7 @@ DIRS = {
     "lowend": "LowEnd",
     "pump": "Pump",
     "rumble": "Rumble",
+    "snarl": "Snarl",
 }
 
 

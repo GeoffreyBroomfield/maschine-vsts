@@ -1,6 +1,6 @@
 # Maschine+ panels and icons
 
-This folder holds the PANEL page for the six custom VSTs, the native face it draws, and the slot-stack icons that
+This folder holds the PANEL page for the seven custom VSTs, the native face it draws, and the slot-stack icons that
 go with them.
 
 The eight parameters of the focused plug-in's current page always sit in Maschine's own parameter bar at the
@@ -44,7 +44,7 @@ The fonts are looked up by name: the Windows fonts the icon art was designed wit
 are not installed.
 
 The unit's existing custom overlay also carries slot-stack artwork support in
-`Scripts/Shared/Helpers/ResourceHelper.lua`. The six plugin names were added to its `model72Preview` mapping, and
+`Scripts/Shared/Helpers/ResourceHelper.lua`. The seven plugin names were added to its `model72Preview` mapping, and
 the icon folders were copied to `pictures/Maschine/HW/MH1071/<Plugin>/`. Back up `ResourceHelper.lua` before merging
 on another unit.
 
@@ -59,3 +59,4 @@ letters and digits only:
 | LowEnd | lowend |
 | Pump | pump |
 | Rumble | rumble |
+| Snarl | snarl |

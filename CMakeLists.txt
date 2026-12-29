@@ -20,6 +20,7 @@ add_subdirectory(plugins/darkpluck)
 add_subdirectory(plugins/lowend)
 add_subdirectory(plugins/pump)
 add_subdirectory(plugins/rumble)
+add_subdirectory(plugins/snarl)
 
 if(LAB_BUILD_TOOLS)
     add_subdirectory(tools/vst3render)
