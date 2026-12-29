@@ -8,7 +8,7 @@
 -- where <key> is the plug-in's name in lower case without anything but letters and digits.
 --
 -- The page has three modes, cycled by screen button 4:
---   FACE  - native lines, gauges and meters over both displays, with the plug-in's static motif on the right display;
+--   FACE  - native lines, gauges and meters over both displays;
 --   PLAIN - the plug-in's name over nothing but the parameter bar;
 --   VU    - the plug-in's name over a large level meter, left display for the left channel and right for the right.
 --
@@ -82,10 +82,6 @@ local METER_H = 9
 local METER_W = 8
 local METER_COUNT = 36
 local METER_SPAN = RULE_W - METER_W
-local MOTIF_X = 0
-local MOTIF_Y = 49
-local MOTIF_WIDTH = 336
-local MOTIF_HEIGHT = 32
 
 -- How fast a level bar falls, in normalised units per timer tick
 local LEVEL_FALL = 0.05
@@ -243,7 +239,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 
--- The native FACE: flat panels, rules, gauges, meters and the title motif. Every widget is a plain Label
+-- The native FACE: flat panels, rules, gauges, meters and the title band. Every widget is a plain Label
 -- with a background colour or text; nothing in the face band is a bitmap.
 function PanelPage:setupFace()
 
@@ -315,9 +311,6 @@ function PanelPage:setupFace()
         end
         self.Meters[Channel] = Meter
     end
-
-    self:addFaceAccent(self:addFaceLabel(Right, "PanelMotifCurve", "PanelMotifCurve",
-        MOTIF_X, MOTIF_Y, MOTIF_WIDTH, MOTIF_HEIGHT))
 
 end
 

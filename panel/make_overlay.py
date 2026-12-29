@@ -14,12 +14,10 @@ already has them, else from Built-in):
 - the skin's root imports the stylesheet.
 
 The eight parameters of the plug-in page are drawn with Maschine's own parameter widgets (names, values and units
-from the plug-in) in every mode. The FACE is built from native labels, rules and segments (PanelPage.txt) plus a
-small motif curve strip, because Maschine has no path primitive; the VU mode uses native level bars. To add a
-panel, add the plug-in's key to PANELS, its subtitle to PanelPage.lua and its curve strip to panel_art.py.
+from the plug-in) in every mode. The FACE is built from native labels, rules and segments (PanelPage.txt); the
+VU mode uses native level bars. To add a panel, add the plug-in's key to PANELS and its subtitle to PanelPage.lua.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -35,8 +33,6 @@ CONTROL_PAGE = "Scripts/Maschine/MaschineMK3/Pages/ControlPageMK3.lua"
 # The plug-ins that have a panel. The key is the plug-in's name as Maschine shows it, in lower case, letters and
 # digits only. PanelPage.lua looks the key up in the stylesheet's Bar#PanelTable (property panel-<key>).
 PANELS = ["afterglow", "soulchords", "darkpluck", "lowend", "pump", "rumble"]
-
-PICTURES = "Maschine/HW/MH1071/Panel/"
 
 # The accent colour of each panel.
 ACCENTS = {
@@ -100,10 +96,7 @@ css += ["}", "",
         "    outer-margin-top: 1;",
         "}", ""]
 
-pictures = {f"{key}-motif.png" for key in PANELS}
-
-# The native face: flat panels, rules, gauges, meters and text. The only image is the narrow motif curve strip:
-# the Maschine widget set has no path or line primitive, so an anti-aliased curve has to arrive as a picture.
+# The native face: flat panels, rules, gauges, meters and text.
 # Width and height live here: a style rule matched after a widget is positioned can replace imperative sizes.
 css += [
     "// Native FACE band",
@@ -119,7 +112,6 @@ css += [
     "Label.PanelStripe", "{", "    width: 3;", "    height: 35;", "}", "",
     "Label.PanelGaugeZero", "{", "    width: 26;", "    height: 1;", "}", "",
     "Label.PanelGaugeMark", "{", "    width: 3;", "    height: 3;", "}", "",
-    "Label.PanelMotifCurve", "{", "    width: 336;", "    height: 32;", "}", "",
 ]
 for key in PANELS:
     accent = ACCENTS[key]
@@ -129,8 +121,6 @@ for key in PANELS:
             f"Label.PanelSegmentOn[panel={key}],",
             f"Label.PanelMeterOn[panel={key}]",
             "{", f"    background-color: {accent};", "}", "",
-            f"Label.PanelMotifCurve[panel={key}]", "{",
-            f'    image: url("{PICTURES}{key}-motif.png");', "}", "",
             f"Label.PanelFaceSubtitle[panel={key}]", "{", f"    foreground-color: {accent};", "}", ""]
 
 # The face title, subtitle and brand line.
@@ -201,10 +191,6 @@ for key in PANELS:
     css += ["{", f"    background-color: {ACCENTS[key]};", "}", ""]
 
 write(STYLES + "PanelPage.txt", "\n".join(css) + "\n")
-
-(custom / "pictures" / PICTURES).mkdir(parents=True, exist_ok=True)
-for file in sorted(pictures):
-    shutil.copy(here / "pictures" / file, custom / "pictures" / PICTURES / file)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Controller: register the page
