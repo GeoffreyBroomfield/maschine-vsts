@@ -11,6 +11,15 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(__linux__)
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
@@ -23,10 +32,95 @@ constexpr const char *kName = "LowEnd";
 constexpr uint32_t kStateMagic = lab::vst::stateMagic('L', 'O', 'W', 'E');
 constexpr uint32_t kStateVersion = 7;
 
-class Plugin : public lab::vst::ParamEffect
+#if defined(__linux__)
+namespace {
+
+const char *mappingPath(const char *line, char *path, size_t pathSize)
+{
+    const char *p = line;
+    for (int field = 0; field < 5; ++field) {
+        while (*p == ' ' || *p == '\t')
+            ++p;
+        while (*p && *p != ' ' && *p != '\t' && *p != '\n')
+            ++p;
+    }
+    while (*p == ' ' || *p == '\t')
+        ++p;
+    if (!*p || *p == '\n')
+        return nullptr;
+    const size_t length = std::min(std::strcspn(p, "\r\n"), pathSize - 1);
+    std::memcpy(path, p, length);
+    path[length] = '\0';
+    return path;
+}
+
+// Maschine+ stores plug-ins on the SD card, and a long idle lets its clean executable pages be
+// reclaimed. The first note then faults code back in on the audio thread and overruns the buffer.
+// Lock the library's own pages once per load so that never becomes a disk read.
+void lockLibraryPages()
+{
+    static std::once_flag once;
+    std::call_once(once, [] {
+        const uintptr_t anchor = reinterpret_cast<uintptr_t>(&kClassId);
+        FILE *maps = std::fopen("/proc/self/maps", "r");
+        if (!maps)
+            return;
+        char line[1024];
+        char libraryPath[512] = {};
+        while (std::fgets(line, sizeof(line), maps)) {
+            unsigned long start = 0;
+            unsigned long end = 0;
+            if (std::sscanf(line, "%lx-%lx", &start, &end) != 2)
+                continue;
+            if (anchor < start || anchor >= end)
+                continue;
+            mappingPath(line, libraryPath, sizeof(libraryPath));
+            break;
+        }
+        auto lockMappings = [&](int pass) {
+            if (!libraryPath[0])
+                return;
+            std::rewind(maps);
+            while (std::fgets(line, sizeof(line), maps)) {
+                unsigned long start = 0;
+                unsigned long end = 0;
+                unsigned long offset = 0;
+                char perms[5] = {};
+                if (std::sscanf(line, "%lx-%lx %4s %lx", &start, &end, perms, &offset) != 4 || perms[0] != 'r')
+                    continue;
+                char path[512];
+                if (!mappingPath(line, path, sizeof(path)) || std::strcmp(path, libraryPath) != 0)
+                    continue;
+                const bool executable = perms[2] == 'x';
+                const bool writable = perms[1] == 'w';
+                // Code first, then relocations and data; the ELF header mapping is never read again.
+                bool selected = false;
+                if (pass == 0)
+                    selected = executable;
+                else if (pass == 1)
+                    selected = writable && !executable;
+                else
+                    selected = !executable && !writable && offset != 0;
+                if (!selected)
+                    continue;
+                ::mlock(reinterpret_cast<const void *>(start), static_cast<size_t>(end - start));
+            }
+        };
+        lockMappings(0);
+        lockMappings(1);
+        lockMappings(2);
+        std::fclose(maps);
+    });
+}
+
+} // namespace
+#endif
+
+class alignas(4096) Plugin : public lab::vst::ParamEffect
 {
 public:
-    Plugin() : ParamEffect(kParams, kStateMagic, kStateVersion) {}
+    Plugin() : ParamEffect(kParams, kStateMagic, kStateVersion) { lockInstance(); }
+    ~Plugin() override { unlockInstance(); }
 
     static FUnknown *createInstance(void *) { return static_cast<IAudioProcessor *>(new Plugin); }
 
@@ -35,6 +129,9 @@ public:
         const tresult result = ParamEffect::initialize(context);
         if (result != kResultOk)
             return result;
+#if defined(__linux__)
+        lockLibraryPages();
+#endif
         addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
         addEventInput(STR16("Event In"), 1);
         return kResultOk;
@@ -152,6 +249,38 @@ private:
         }
         return true;
     }
+
+#if defined(__linux__)
+    void lockInstance()
+    {
+        const long page = ::sysconf(_SC_PAGESIZE);
+        if (page <= 0)
+            return;
+        const uintptr_t base = reinterpret_cast<uintptr_t>(this) & ~(static_cast<uintptr_t>(page) - 1);
+        const uintptr_t end =
+            (reinterpret_cast<uintptr_t>(this) + sizeof(*this) + page - 1) & ~(static_cast<uintptr_t>(page) - 1);
+        if (::mlock(reinterpret_cast<const void *>(base), static_cast<size_t>(end - base)) == 0)
+            instanceLocked_ = true;
+    }
+
+    void unlockInstance()
+    {
+        if (!instanceLocked_)
+            return;
+        const long page = ::sysconf(_SC_PAGESIZE);
+        if (page <= 0)
+            return;
+        const uintptr_t base = reinterpret_cast<uintptr_t>(this) & ~(static_cast<uintptr_t>(page) - 1);
+        const uintptr_t end =
+            (reinterpret_cast<uintptr_t>(this) + sizeof(*this) + page - 1) & ~(static_cast<uintptr_t>(page) - 1);
+        ::munlock(reinterpret_cast<const void *>(base), static_cast<size_t>(end - base));
+    }
+
+    bool instanceLocked_ = false;
+#else
+    void lockInstance() {}
+    void unlockInstance() {}
+#endif
 
     Engine engine_;
 };
