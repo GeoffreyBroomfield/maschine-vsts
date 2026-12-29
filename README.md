@@ -16,6 +16,14 @@ from Native Instruments' MIT-licensed `maschine-plus-sdk-examples` (see [LICENSE
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)). The six plug-ins and the additions to the parameter display
 table are this repository's own.
 
+## Screenshots
+
+![LowEnd on the MASCHINE+ displays](screenshots/lowend-on-the-unit.png)
+
+The six PANEL faceplates, drawn by `panel/panel_art.py`:
+
+![The six PANEL faceplates](screenshots/panels.png)
+
 ## The plug-ins
 
 ### Afterglow — instrument, 6 voices
