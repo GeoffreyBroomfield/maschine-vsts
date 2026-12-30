@@ -652,7 +652,7 @@ void testSnarl()
         CHECK(std::string(snarl::kPresets[i].name) == snarl::kPresetNames[i]);
         CHECK(s.wave >= 0.f && s.wave <= static_cast<float>(snarl::kNumBanks - 1));
         CHECK(s.morph >= 0.f && s.morph <= 1.f);
-        CHECK(s.cutoffHz >= 80.f && s.cutoffHz <= 14000.f);
+        CHECK(s.cutoffHz >= 80.f && s.cutoffHz <= 16000.f);
         CHECK(s.resonance >= 0.f && s.resonance <= 1.f);
         CHECK(s.drive >= 0.f && s.drive <= 1.f);
         CHECK(s.unison >= 0.f && s.unison <= 1.f);

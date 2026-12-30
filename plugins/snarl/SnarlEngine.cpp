@@ -299,12 +299,14 @@ void Engine::updateControl(bool snap)
         if (!voice.active())
             continue;
 
-        float octaves = lastCutoffModOctaves_ + lastFilterEg_ * voice.filterEnv.level() * kFilterEgOctaves
-                        + 0.5f * (static_cast<float>(voice.pitch) - 60.f) / 12.f;
-        octaves = std::clamp(octaves, 4.9f, 14.1f);
-        const float cutoffHz = std::clamp(std::exp2(octaves), 30.f, 0.24f * sampleRate_);
+        float octaves = lastCutoffModOctaves_ + lastFilterEg_ * voice.filterEnv.level() * kFilterEgOctaves;
+        octaves = std::clamp(octaves, 4.9f, 15.0f);
+        const float rawCutoffHz = std::exp2(octaves);
+        const float cutoffHz = std::clamp(rawCutoffHz, 30.f, 0.24f * sampleRate_);
         voice.ladder = lab::dsp::LadderCoefs::make(cutoffHz, sampleRate_, resonance);
         voice.ladderMakeup = makeup;
+        voice.openMix = lab::dsp::smoothstep((rawCutoffHz - 9000.f) / 5000.f);
+        voice.openGain = kFilterInputGain * makeup / (1.f + resonance);
 
         voice.inc[0] = voice.baseInc;
         voice.inc[1] = std::min(voice.baseInc * std::exp2(-cents / 1200.f), 0.45f);
@@ -381,10 +383,11 @@ bool Engine::render(float *left, float *right, int frames)
                     osc = (osc + lastSideGain_ * (side1 + side2)) * lastOscNorm_;
                 }
 
+                const float wet = voice.filter.process(osc * kFilterInputGain, voice.ladder) * voice.ladderMakeup;
+                const float dry = osc * voice.openGain;
+                float filtered = wet + (dry - wet) * voice.openMix;
                 if (driveActive_)
-                    osc = lab::dsp::tanhPade(osc * driveGain_) * driveComp_;
-
-                float filtered = voice.filter.process(osc * kFilterInputGain, voice.ladder) * voice.ladderMakeup;
+                    filtered = lab::dsp::tanhPade(filtered * driveGain_) * driveComp_;
 
                 voice.subPhase += voice.baseInc * 0.5f;
                 if (voice.subPhase >= 1.f)

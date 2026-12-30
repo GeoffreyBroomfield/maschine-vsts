@@ -86,16 +86,13 @@ float sawWaveBank(int frame, float t)
 {
     const int layers = frame + 1;
     float sum = 0.f;
-    for (int k = 0; k < layers; ++k) {
-        const float phase = frac(static_cast<float>(k) * 0.17f + static_cast<float>(frame) * 0.11f);
-        sum += saw(t, phase);
+    float norm = 0.f;
+    for (int ratio = 1; ratio <= layers; ++ratio) {
+        const float gain = 1.f / std::sqrt(static_cast<float>(ratio));
+        sum += gain * saw(t, 0.f, static_cast<float>(ratio));
+        norm += gain;
     }
-    sum /= static_cast<float>(layers);
-    if (frame >= 4)
-        sum += 0.35f * saw(t, 0.13f, 2.f);
-    if (frame >= 6)
-        sum += 0.25f * saw(t, 0.41f, 3.f);
-    return sum;
+    return sum / norm;
 }
 
 float formantWave(int frame, float t)
@@ -132,8 +129,8 @@ float growlWave(int frame, float t)
 
 float foldWaveBank(int frame, float t)
 {
-    static constexpr float kGain[kNumFrames] = {1.0f, 1.5f, 2.2f, 3.1f, 4.2f, 5.5f, 7.0f, 9.0f};
-    return fold(kGain[frame] * std::sin(kTwoPi * t));
+    static constexpr float kGain[kNumFrames] = {1.0f, 1.8f, 2.8f, 4.0f, 5.5f, 7.5f, 10.0f, 13.0f};
+    return 0.55f * fold(kGain[frame] * std::sin(kTwoPi * t)) + 0.45f * saw(t, 0.f);
 }
 
 float sourceSample(int bank, int frame, float t)

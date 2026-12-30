@@ -47,7 +47,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Wave"), STR16("Wave"), STR16(""), Scale::Linear, Display::Choice, 0.0,
      static_cast<double>(kWaveCount - 1), 3.0, kWaveLabels, kWaveCount},
     {STR16("Morph"), STR16("Morph"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.35},
-    {STR16("Cutoff"), STR16("Cutoff"), STR16(""), Scale::Exponential, Display::Frequency, 80.0, 14000.0, 3500.0},
+    {STR16("Cutoff"), STR16("Cutoff"), STR16(""), Scale::Exponential, Display::Frequency, 80.0, 16000.0, 5000.0},
     {STR16("Resonance"), STR16("Reso"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.15},
     {STR16("Drive"), STR16("Drive"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.15},
     {STR16("Unison"), STR16("Unison"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.35},

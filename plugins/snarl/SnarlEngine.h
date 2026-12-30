@@ -18,7 +18,7 @@ struct Settings
 {
     float wave = 3.f;
     float morph = 0.35f;
-    float cutoffHz = 3500.f;
+    float cutoffHz = 5000.f;
     float resonance = 0.15f;
     float drive = 0.15f;
     float unison = 0.35f;
@@ -62,6 +62,8 @@ private:
         float panL = 0.70710678f;
         float panR = 0.70710678f;
         float ladderMakeup = 1.f;
+        float openMix = 0.f;
+        float openGain = 0.55f;
         lab::dsp::Adsr env;
         lab::dsp::Adsr filterEnv;
         lab::dsp::LadderFilter<float> filter;
