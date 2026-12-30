@@ -379,6 +379,19 @@ Three more scripts live in `tools/`, written for the work they measure:
 - `tools/measure_spur.py` and `tools/measure_zacken.py` drive `Spur.vst3` and `Zacken.vst3`, which this
   repository does not build.
 
+## Maschine user chords
+
+`tools/export_maschine_chords.py` converts the four SoulChords banks into Maschine+ User Chords JSON sets. Each
+source bank has 16 chords and each Maschine set holds 12, so a bank is split into an A set of 12 and a B set of the
+remaining 4, written as `user_chord_set_02.json` through `user_chord_set_09.json` beside the unit's existing set:
+
+```
+uv run python tools/export_maschine_chords.py --out user_chords --upload
+```
+
+The generator reads `plugins/soulchords/SoulChordsData.h`; `--start-index` changes the numbering, and `--host` /
+`--remote-dir` change the upload destination. Restart or reload Maschine if it does not pick the files up live.
+
 ## Install on the unit
 
 Copy each `.vst3` directory to `/run/media/mmcblk0p1/Native Instruments/VST/` on the unit, switch **Custom VSTs**
