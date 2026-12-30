@@ -114,18 +114,27 @@ Basic is the plain shapes.
 
 Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
 Sub adds a clean sine an octave below the note after the filter. Drive saturates after the filter, so the bite
-stays when the cutoff is low. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is fully
-bypassed at 14 kHz, so wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32, with
-triplets) and moves Morph and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives
-the amplifier and, through Filter EG, the cutoff (±4 octaves). No delay or reverb: pair it with Rumble.
+stays when the cutoff is low. Shape picks the drive curve: Soft is the original tanh, Fold is a wavefolder for the
+growl/bark end, and Hard is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and 2.5 kHz crossovers)
+that lifts quiet harmonics and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark band, and Chorus
+is a short stereo chorus for width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is
+fully bypassed at 14 kHz, so wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32,
+with triplets) and moves Morph and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives
+the amplifier and, through Filter EG, the cutoff (±4 octaves). Chord maps a single note to Off, Octave, Fifth,
+Major, Minor, Sus2, Min7 or Maj7; the chord notes are real voices, so four-note chords use four of the eight voices.
+No delay or reverb: pair it with Rumble.
 
-Page 3 is the preset selector: Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty
-Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab,
-Electro Stab, Hoover and Siren. Choosing one writes its values into the other controls, so the knobs show and edit
-the loaded sound from there; loading a state keeps the stored values instead of reapplying the preset.
+Page 3 holds the preset selector and the FX/chord controls: Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel
+Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super
+Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad,
+UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ and Saw Stack. Choosing one writes its values into the other
+controls, so the knobs show and edit the loaded sound from there; loading a state keeps the stored values instead
+of reapplying the preset.
 
-For a wub, start on Growl or Formant with Drive high, Cutoff low, LFO Rate at 1/8 or 1/16, and LFO Depth around
-60–80%. For a pluck or stab, use Saw or Sync, a short Decay, low Sustain and a positive Filter EG.
+For a wub, start on Growl or Formant with Drive high and Shape on Fold, Cutoff low, LFO Rate at 1/8 or 1/16, LFO
+Depth around 60–80%, Glue around 50–75% and Presence around 50–80%. For a pluck or stab, use Saw or Sync, a
+short Decay, low Sustain and a positive Filter EG; for a chord patch choose a Chord mode and play one note per
+chord.
 
 | Page | Parameter | Range | Default |
 | --- | --- | --- | --- |
@@ -145,7 +154,12 @@ For a wub, start on Growl or Formant with Drive high, Cutoff low, LFO Rate at 1/
 | 2 | Decay | 5 ms – 4 s | 400 ms |
 | 2 | Sustain | 0 – 100 % | 55 % |
 | 2 | Release | 10 ms – 5 s | 250 ms |
-| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren | Init |
+| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad, UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack | Init |
+| 3 | Shape | Soft, Fold, Hard | Soft |
+| 3 | Glue | 0 – 100 % | 0 % |
+| 3 | Presence | 0 – 100 % | 0 % |
+| 3 | Chorus | 0 – 100 % | 0 % |
+| 3 | Chord | Off, Octave, Fifth, Major, Minor, Sus2, Min7, Maj7 | Off |
 
 ### LowEnd — instrument, one voice, three parameter pages
 

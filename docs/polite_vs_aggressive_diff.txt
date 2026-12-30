@@ -1,0 +1,102 @@
+﻿FM Analog Bass vs Bass Hypergrowl
+non-default differences only
+
+[Oscillator 1]
+  osc_1_distortion_amount            0.2982 -> 0.14
+  osc_1_level                        0.7071 [default] -> 0
+  osc_1_spectral_morph_amount        0.5 [default] -> 0.7072
+  osc_1_spectral_morph_type          0 (None) [default] -> 14 (newer Vital morph mode)
+  osc_1_transpose                    0 [default] -> -36
+  wavetable                          Basic Shapes -> Whirr
+
+[Oscillator 2]
+  osc_2_destination                  1 (Filter 2) [default] -> 3 (Effects)
+  osc_2_level                        0 -> 0.005
+  osc_2_random_phase                 1 [default] -> 0
+  osc_2_transpose                    -5 -> -24
+  wavetable                          Init -> Basic Shapes
+
+[Oscillator 3]
+  osc_3_destination                  3 (Effects) [default] -> 1 (Filter 2)
+  osc_3_level                        0.7071 [default] -> 0
+  osc_3_on                           0 [default] -> 1
+  osc_3_transpose                    0 [default] -> -36
+  osc_3_wave_frame                   0 [default] -> 179.4
+  wavetable                          Init -> Basic Shapes
+
+[Filter 1]
+  filter_1_blend                     0 [default] -> 2
+  filter_1_cutoff                    50.57 (151.7 Hz) -> 33.79 (57.6 Hz)
+  filter_1_drive                     0 [default] -> 6.4
+  filter_1_resonance                 0.6957 -> 0.6524
+
+[Filter 2]
+  filter_2_cutoff                    60 (261.6 Hz) [default] -> 44.99 (109.9 Hz)
+  filter_2_on                        0 [default] -> 1
+  filter_2_resonance                 0.5 [default] -> 0
+  filter_2_style                     0 (12dB) [default] -> 1 (24dB)
+
+[Modulation]
+  lfo_1 -> distortion_drive                aggressive only: 0.1
+  lfo_1 -> eq_band_cutoff                  aggressive only: -0.1963
+  lfo_1 -> eq_band_gain                    aggressive only: 0.08
+  lfo_1 -> filter_1_cutoff                 0.3742 -> 0.3337
+  lfo_1 -> filter_1_resonance              aggressive only: 0.1276
+  lfo_1 -> osc_1_distortion_amount         aggressive only: 0.055
+  lfo_1 -> osc_1_level                     aggressive only: 0.7
+  lfo_1 -> osc_3_level                     aggressive only: 0.7229
+  lfo_2 -> lfo_1_tempo                     aggressive only: 0.5833
+  lfo_3 -> osc_1_distortion_amount         aggressive only: 0.025
+  lfo_2 shape                          Triangle -> Side Chain 2
+
+[LFO 1]
+  lfo_1_sync_type                    2 (Envelope) -> 0 (Trigger) [default]
+  lfo_1_tempo                        9 (1/8) -> 7 (1/2) [default]
+
+[LFO 2]
+  lfo_2_tempo                        7 (1/2) [default] -> 5 (2/1)
+
+[LFO 3]
+  lfo_3_tempo                        7 (1/2) [default] -> 5 (2/1)
+
+[Envelope 1]
+  env_1_decay                        0.9606 -> 1 [default]
+
+[FX Chain]
+  active chain (polite)              (no FX enabled)
+  active chain (aggressive)          Chorus -> Distortion -> EQ -> Reverb -> Compressor
+  effect_chain_order                    0 -> 127
+  decoded order (polite)             Chorus -> Compressor -> Delay -> Distortion -> EQ -> FX Filter -> Flanger -> Phaser -> Reverb
+  decoded order (aggressive)         Chorus -> Delay -> Distortion -> EQ -> FX Filter -> Reverb -> Flanger -> Compressor -> Phaser
+
+[Distortion]
+  distortion_on                      0 [default] -> 1
+  distortion_type                    0 (Soft Clip) [default] -> 2 (Linear Fold)
+
+[Compressor / OTT]
+  compressor_attack                  0.5 [default] -> 0.8
+  compressor_band_gain               11.7 [default] -> 22.5
+  compressor_high_gain               16.3 [default] -> 17.8
+  compressor_low_gain                16.3 [default] -> 21.9
+  compressor_on                      0 [default] -> 1
+
+[EQ]
+  eq_band_cutoff                     80 (830.6 Hz) [default] -> 98.41 (2406.0 Hz)
+  eq_band_gain                       0 [default] -> 8.711
+  eq_band_resonance                  0.4473 [default] -> 0.81
+  eq_high_cutoff                     100 (2637.0 Hz) [default] -> 128.4 (13585.4 Hz)
+  eq_high_gain                       0 [default] -> -2.805
+  eq_high_mode                       0 (Shelf) [default] -> 1 (Low Pass)
+  eq_low_resonance                   0.3163 [default] -> 0.4513
+  eq_on                              0 [default] -> 1
+
+[Chorus]
+  chorus_dry_wet                     0.5 [default] -> 0.09
+  chorus_on                          0 [default] -> 1
+
+[Reverb]
+  reverb_dry_wet                     0.25 [default] -> 0
+  reverb_low_shelf_cutoff            0 [default] -> 42.33
+  reverb_low_shelf_gain              0 [default] -> -6
+  reverb_on                          0 [default] -> 1
+

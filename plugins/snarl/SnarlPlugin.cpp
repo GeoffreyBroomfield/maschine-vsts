@@ -102,6 +102,11 @@ public:
         settings.decaySeconds = static_cast<float>(plain(kDecay));
         settings.sustain = static_cast<float>(plain(kSustain));
         settings.releaseSeconds = static_cast<float>(plain(kRelease));
+        settings.shape = static_cast<float>(plain(kShape));
+        settings.glue = static_cast<float>(plain(kGlue));
+        settings.presence = static_cast<float>(plain(kPresence));
+        settings.chorus = static_cast<float>(plain(kChorus));
+        settings.chord = static_cast<float>(plain(kChord));
         engine_.setSettings(settings);
 
         double tempo = 0.0;
@@ -169,6 +174,11 @@ private:
         setPlainValue(kDecay, s.decaySeconds);
         setPlainValue(kSustain, s.sustain);
         setPlainValue(kRelease, s.releaseSeconds);
+        setPlainValue(kShape, s.shape);
+        setPlainValue(kGlue, s.glue);
+        setPlainValue(kPresence, s.presence);
+        setPlainValue(kChorus, s.chorus);
+        setPlainValue(kChord, s.chord);
         activePreset_ = index;
     }
 

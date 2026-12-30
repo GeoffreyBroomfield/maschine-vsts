@@ -28,8 +28,13 @@ enum Param : Steinberg::Vst::ParamID {
     kDecay,
     kSustain,
     kRelease,
-    // Page 3: factory preset selector
+    // Page 3: factory preset selector, FX and chord mode
     kPreset,
+    kShape,
+    kGlue,
+    kPresence,
+    kChorus,
+    kChord,
     kNumParams
 };
 
@@ -42,6 +47,12 @@ inline constexpr int kWaveCount = 7;
 inline const char *const kLfoRateLabels[] = {"1/1", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 
 inline const char *const kLfoShapeLabels[] = {"Sine", "Tri", "Saw", "Square"};
+
+inline const char *const kShapeLabels[] = {"Soft", "Fold", "Hard"};
+inline constexpr int kShapeCount = 3;
+
+inline const char *const kChordLabels[] = {"Off", "Octave", "Fifth", "Major", "Minor", "Sus2", "Min7", "Maj7"};
+inline constexpr int kChordCount = 8;
 
 inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Wave"), STR16("Wave"), STR16(""), Scale::Linear, Display::Choice, 0.0,
@@ -65,6 +76,13 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Release"), STR16("Release"), STR16(""), Scale::Exponential, Display::Time, 0.01, 5.0, 0.25},
     {STR16("Preset"), STR16("Preset"), STR16(""), Scale::Linear, Display::Choice, 0.0,
      static_cast<double>(kPresetCount - 1), 0.0, kPresetNames, kPresetCount},
+    {STR16("Shape"), STR16("Shape"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kShapeCount - 1), 0.0, kShapeLabels, kShapeCount},
+    {STR16("Glue"), STR16("Glue"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Presence"), STR16("Presence"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Chorus"), STR16("Chorus"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Chord"), STR16("Chord"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kChordCount - 1), 0.0, kChordLabels, kChordCount},
 }};
 
 } // namespace snarl

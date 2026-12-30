@@ -26,7 +26,36 @@ constexpr float kLadderMaxResonance = 3.4f;
 constexpr float kLadderMakeupScale = 1.05f;
 constexpr float kSubGain = 0.75f;
 
+constexpr float kGlueLowThreshold[3] = {0.03f, 0.015f, 0.008f};
+constexpr float kGlueHighThreshold[3] = {0.35f, 0.25f, 0.18f};
+
+struct ChordShape
+{
+    int count;
+    int intervals[4];
+};
+
+constexpr ChordShape kChordShapes[8] = {
+    {1, {0, 0, 0, 0}},
+    {2, {0, 12, 0, 0}},
+    {2, {0, 7, 0, 0}},
+    {3, {0, 4, 7, 0}},
+    {3, {0, 3, 7, 0}},
+    {3, {0, 2, 7, 0}},
+    {4, {0, 3, 7, 10}},
+    {4, {0, 4, 7, 11}},
+};
+
 constexpr float kPanSpread[kNumVoices] = {0.f, 0.65f, -0.65f, 0.35f, -0.35f, 0.85f, -0.85f, 0.f};
+
+float foldSample(float x)
+{
+    while (x > 1.f)
+        x = 2.f - x;
+    while (x < -1.f)
+        x = -2.f - x;
+    return x;
+}
 
 float lfoShapeValue(int shape, float phase)
 {
@@ -75,6 +104,53 @@ void Engine::updateEnvelope()
     envelope_.release = lab::dsp::Adsr::fallCoef(release, sampleRate_);
 }
 
+void Engine::Biquad::setPeaking(float hz, float q, float gainDb, float sampleRate)
+{
+    if (std::fabs(gainDb) < 0.01f) {
+        b0 = 1.f;
+        b1 = b2 = a1 = a2 = 0.f;
+        return;
+    }
+    const float a = std::pow(10.f, gainDb / 40.f);
+    const float w0 = 2.f * static_cast<float>(lab::dsp::kPi) * hz / sampleRate;
+    const float alpha = std::sin(w0) / (2.f * q);
+    const float a0 = 1.f + alpha / a;
+    b0 = (1.f + alpha * a) / a0;
+    b1 = (-2.f * std::cos(w0)) / a0;
+    b2 = (1.f - alpha * a) / a0;
+    a1 = b1;
+    a2 = (1.f - alpha / a) / a0;
+}
+
+float Engine::Biquad::process(float x)
+{
+    const float y = b0 * x + z1;
+    z1 = b1 * x - a1 * y + z2;
+    z2 = b2 * x - a2 * y;
+    return y;
+}
+
+void Engine::GlueState::prepare(float sampleRate)
+{
+    lpLowL.setCutoff(120.f, sampleRate);
+    lpLowR.setCutoff(120.f, sampleRate);
+    lpMidL.setCutoff(2500.f, sampleRate);
+    lpMidR.setCutoff(2500.f, sampleRate);
+    for (lab::dsp::EnvelopeFollower &follower : env)
+        follower.setTimes(0.003f, 0.08f, sampleRate);
+    reset();
+}
+
+void Engine::GlueState::reset()
+{
+    lpLowL.reset();
+    lpLowR.reset();
+    lpMidL.reset();
+    lpMidR.reset();
+    for (lab::dsp::EnvelopeFollower &follower : env)
+        follower.reset();
+}
+
 void Engine::prepare(double sampleRate)
 {
     sampleRate_ = static_cast<float>(sampleRate);
@@ -83,8 +159,13 @@ void Engine::prepare(double sampleRate)
     tables_ = &wavetables();
 
     for (lab::dsp::Smoother *smoother : {&morph_, &cutoffOctaves_, &resonance_, &drive_, &unison_, &sub_, &level_,
-                                         &lfoDepth_, &filterEg_})
+                                         &lfoDepth_, &filterEg_, &glue_, &presence_, &chorus_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
+
+    glueState_.prepare(sampleRate_);
+    const size_t maxChorusDelay = static_cast<size_t>(sampleRate_ * 0.06f) + 8;
+    chorusDelayL_.prepare(maxChorusDelay);
+    chorusDelayR_.prepare(maxChorusDelay);
 
     reset();
     setSettings(settings_);
@@ -102,6 +183,20 @@ void Engine::reset()
     framesToControl_ = 0;
     sleeping_ = true;
     lfoPhase_ = 0.f;
+    lastShape_ = static_cast<float>(std::clamp(static_cast<int>(std::lround(settings_.shape)), 0, 2));
+    lastGlue_ = std::clamp(settings_.glue, 0.f, 1.f);
+    lastPresence_ = std::clamp(settings_.presence, 0.f, 1.f);
+    lastChorus_ = std::clamp(settings_.chorus, 0.f, 1.f);
+    glue_.reset(lastGlue_);
+    presence_.reset(lastPresence_);
+    chorus_.reset(lastChorus_);
+    lastPresenceGainDb_ = -100.f;
+    chorusPhase_ = 0.f;
+    presenceL_.reset();
+    presenceR_.reset();
+    glueState_.reset();
+    chorusDelayL_.clear();
+    chorusDelayR_.clear();
     lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, kNumBanks - 1);
     lastLfoRate_ = std::clamp(static_cast<int>(std::lround(settings_.lfoRate)), 0, kLfoRateCount - 1);
     lastLfoShape_ = std::clamp(static_cast<int>(std::lround(settings_.lfoShape)), 0, kLfoShapeCount - 1);
@@ -119,8 +214,16 @@ void Engine::reset()
     lastSideGain_ = std::min(1.f, lastUnison_ * 2.f) * 0.70f;
     lastOscNorm_ = 1.f / (1.f + 2.f * lastSideGain_);
     driveActive_ = lastDrive_ > 0.001f;
-    driveGain_ = 1.f + 7.f * lastDrive_;
-    driveComp_ = 1.f / (1.f + 2.2f * lastDrive_);
+    if (lastShape_ == 1.f) {
+        driveGain_ = 1.f + 5.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.6f * lastDrive_);
+    } else if (lastShape_ == 2.f) {
+        driveGain_ = 1.f + 10.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.0f * lastDrive_);
+    } else {
+        driveGain_ = 1.f + 7.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.2f * lastDrive_);
+    }
     updateEnvelope();
 }
 
@@ -175,6 +278,26 @@ void Engine::startVoice(int slot, int pitch, int noteId, float velocity, uint64_
     voice.ladderMakeup = 1.f;
 }
 
+int Engine::chooseVoice()
+{
+    for (int i = 0; i < kNumVoices; ++i) {
+        if (!voices_[i].active())
+            return i;
+    }
+    int chosen = 0;
+    for (int i = 1; i < kNumVoices; ++i) {
+        const Voice &voice = voices_[i];
+        const Voice &best = voices_[chosen];
+        if (voice.held != best.held) {
+            if (!voice.held)
+                chosen = i;
+        } else if (voice.held ? voice.serial < best.serial : voice.env.level() < best.env.level()) {
+            chosen = i;
+        }
+    }
+    return chosen;
+}
+
 void Engine::noteOn(int pitch, int noteId, float velocity)
 {
     if (sleeping_) {
@@ -184,27 +307,13 @@ void Engine::noteOn(int pitch, int noteId, float velocity)
         updateControl(true);
         framesToControl_ = kControlSamples;
     }
-    int chosen = -1;
-    for (int i = 0; i < kNumVoices; ++i) {
-        if (!voices_[i].active()) {
-            chosen = i;
-            break;
-        }
+    const int chord = std::clamp(static_cast<int>(std::lround(settings_.chord)), 0, 7);
+    const ChordShape &shape = kChordShapes[chord];
+    for (int note = 0; note < shape.count; ++note) {
+        const int slot = chooseVoice();
+        startVoice(slot, pitch + shape.intervals[note], noteId, velocity, ++serial_);
+        voices_[slot].rootPitch = pitch;
     }
-    if (chosen < 0) {
-        chosen = 0;
-        for (int i = 1; i < kNumVoices; ++i) {
-            const Voice &voice = voices_[i];
-            const Voice &best = voices_[chosen];
-            if (voice.held != best.held) {
-                if (!voice.held)
-                    chosen = i;
-            } else if (voice.held ? voice.serial < best.serial : voice.env.level() < best.env.level()) {
-                chosen = i;
-            }
-        }
-    }
-    startVoice(chosen, pitch, noteId, velocity, ++serial_);
     framesToControl_ = 0;
 }
 
@@ -223,6 +332,19 @@ void Engine::noteOff(int pitch, int noteId)
     }
     if (found)
         return;
+    if (noteId == -1) {
+        bool released = false;
+        for (Voice &voice : voices_) {
+            if (voice.held && (voice.rootPitch == pitch || (voice.rootPitch < 0 && voice.pitch == pitch))) {
+                voice.held = false;
+                voice.env.gateOff();
+                voice.filterEnv.gateOff();
+                released = true;
+            }
+        }
+        if (released)
+            return;
+    }
     Voice *oldest = nullptr;
     for (Voice &voice : voices_) {
         if (voice.held && voice.pitch == pitch && (!oldest || voice.serial < oldest->serial))
@@ -246,6 +368,9 @@ void Engine::updateControl(bool snap)
     const float levelTarget = std::clamp(settings_.level, 0.f, 1.f);
     const float lfoDepthTarget = std::clamp(settings_.lfoDepth, 0.f, 1.f);
     const float filterEgTarget = std::clamp(settings_.filterEg, -1.f, 1.f);
+    const float glueTarget = std::clamp(settings_.glue, 0.f, 1.f);
+    const float presenceTarget = std::clamp(settings_.presence, 0.f, 1.f);
+    const float chorusTarget = std::clamp(settings_.chorus, 0.f, 1.f);
 
     if (snap) {
         morph_.reset(morphTarget);
@@ -257,6 +382,9 @@ void Engine::updateControl(bool snap)
         level_.reset(levelTarget);
         lfoDepth_.reset(lfoDepthTarget);
         filterEg_.reset(filterEgTarget);
+        glue_.reset(glueTarget);
+        presence_.reset(presenceTarget);
+        chorus_.reset(chorusTarget);
     }
 
     lastMorph_ = morph_.next(morphTarget);
@@ -268,6 +396,9 @@ void Engine::updateControl(bool snap)
     lastLevel_ = level_.next(levelTarget);
     lastLfoDepth_ = lfoDepth_.next(lfoDepthTarget);
     lastFilterEg_ = filterEg_.next(filterEgTarget);
+    lastGlue_ = glue_.next(glueTarget);
+    lastPresence_ = presence_.next(presenceTarget);
+    lastChorus_ = chorus_.next(chorusTarget);
 
     lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, kNumBanks - 1);
     lastLfoRate_ = std::clamp(static_cast<int>(std::lround(settings_.lfoRate)), 0, kLfoRateCount - 1);
@@ -284,9 +415,24 @@ void Engine::updateControl(bool snap)
     lastMorphMod_ = std::clamp(lastMorph_ + lfo * lastLfoDepth_ * kLfoMorphDepth, 0.f, 1.f);
     lastCutoffModOctaves_ = lastCutoffOctaves_ + lfo * lastLfoDepth_ * kLfoCutoffOctaves;
 
+    lastShape_ = static_cast<float>(std::clamp(static_cast<int>(std::lround(settings_.shape)), 0, 2));
     driveActive_ = lastDrive_ > 0.001f;
-    driveGain_ = 1.f + 7.f * lastDrive_;
-    driveComp_ = 1.f / (1.f + 2.2f * lastDrive_);
+    if (lastShape_ == 1.f) {
+        driveGain_ = 1.f + 5.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.6f * lastDrive_);
+    } else if (lastShape_ == 2.f) {
+        driveGain_ = 1.f + 10.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.0f * lastDrive_);
+    } else {
+        driveGain_ = 1.f + 7.f * lastDrive_;
+        driveComp_ = 1.f / (1.f + 2.2f * lastDrive_);
+    }
+    const float presenceGainDb = lastPresence_ * 10.f;
+    if (std::fabs(presenceGainDb - lastPresenceGainDb_) > 0.05f) {
+        presenceL_.setPeaking(2400.f, 1.2f, presenceGainDb, sampleRate_);
+        presenceR_.setPeaking(2400.f, 1.2f, presenceGainDb, sampleRate_);
+        lastPresenceGainDb_ = presenceGainDb;
+    }
     lastSideGain_ = std::min(1.f, lastUnison_ * 2.f) * 0.70f;
     lastOscNorm_ = 1.f / (1.f + 2.f * lastSideGain_);
 
@@ -318,6 +464,61 @@ void Engine::updateControl(bool snap)
         voice.panL = std::cos(angle);
         voice.panR = std::sin(angle);
     }
+}
+
+void Engine::applyGlue(float &left, float &right)
+{
+    const float glue = lastGlue_;
+    const float lowL = glueState_.lpLowL.lowpass(left);
+    const float lowR = glueState_.lpLowR.lowpass(right);
+    const float midLpL = glueState_.lpMidL.lowpass(left);
+    const float midLpR = glueState_.lpMidR.lowpass(right);
+    const float midL = midLpL - lowL;
+    const float midR = midLpR - lowR;
+    const float highL = left - midLpL;
+    const float highR = right - midLpR;
+
+    const float bandsL[3] = {lowL, midL, highL};
+    const float bandsR[3] = {lowR, midR, highR};
+    float wetL = 0.f;
+    float wetR = 0.f;
+    for (int band = 0; band < 3; ++band) {
+        const float level = std::max(std::fabs(bandsL[band]), std::fabs(bandsR[band]));
+        const float envelope = glueState_.env[band].next(level);
+        float gain = 1.f;
+        if (envelope < kGlueLowThreshold[band]) {
+            const float ratio = kGlueLowThreshold[band] / std::max(envelope, 1e-4f);
+            gain = 1.f + glue * 0.8f * (ratio - 1.f);
+        } else if (envelope > kGlueHighThreshold[band]) {
+            const float ratio = envelope / kGlueHighThreshold[band];
+            gain = 1.f / (1.f + glue * 0.8f * (ratio - 1.f));
+        }
+        gain = std::clamp(gain, 0.25f, 3.5f);
+        wetL += bandsL[band] * gain;
+        wetR += bandsR[band] * gain;
+    }
+    left += (wetL - left) * glue;
+    right += (wetR - right) * glue;
+}
+
+void Engine::applyChorus(float &left, float &right)
+{
+    chorusPhase_ += 0.35f / sampleRate_;
+    if (chorusPhase_ >= 1.f)
+        chorusPhase_ -= 1.f;
+    const float base = 0.011f * sampleRate_;
+    const float depth = 0.003f * sampleRate_;
+    const float modL = std::sin(kTwoPi * chorusPhase_);
+    const float modR = std::sin(kTwoPi * (chorusPhase_ + 0.25f));
+    const float delayL = std::clamp(base + depth * (0.5f + 0.5f * modL), 2.f, 0.059f * sampleRate_);
+    const float delayR = std::clamp(base + depth * (0.5f + 0.5f * modR), 2.f, 0.059f * sampleRate_);
+    const float wetL = chorusDelayL_.read(delayL);
+    const float wetR = chorusDelayR_.read(delayR);
+    chorusDelayL_.write(left);
+    chorusDelayR_.write(right);
+    const float mix = 0.5f * lastChorus_;
+    left += (wetL - left) * mix;
+    right += (wetR - right) * mix;
 }
 
 bool Engine::render(float *left, float *right, int frames)
@@ -386,8 +587,15 @@ bool Engine::render(float *left, float *right, int frames)
                 const float wet = voice.filter.process(osc * kFilterInputGain, voice.ladder) * voice.ladderMakeup;
                 const float dry = osc * voice.openGain;
                 float filtered = wet + (dry - wet) * voice.openMix;
-                if (driveActive_)
-                    filtered = lab::dsp::tanhPade(filtered * driveGain_) * driveComp_;
+                if (driveActive_) {
+                    const float driven = filtered * driveGain_;
+                    if (lastShape_ == 1.f)
+                        filtered = foldSample(driven) * driveComp_;
+                    else if (lastShape_ == 2.f)
+                        filtered = std::clamp(driven, -1.f, 1.f) * driveComp_;
+                    else
+                        filtered = lab::dsp::tanhPade(driven) * driveComp_;
+                }
 
                 voice.subPhase += voice.baseInc * 0.5f;
                 if (voice.subPhase >= 1.f)
@@ -401,8 +609,18 @@ bool Engine::render(float *left, float *right, int frames)
             }
 
             const float trim = lastLevel_ * kOutputTrim;
-            left[i] = lab::dsp::softClip(sumLeft * trim, 0.62f, 0.95f);
-            right[i] = lab::dsp::softClip(sumRight * trim, 0.62f, 0.95f);
+            float outLeft = sumLeft * trim;
+            float outRight = sumRight * trim;
+            if (lastGlue_ > 0.001f)
+                applyGlue(outLeft, outRight);
+            if (lastPresence_ > 0.001f) {
+                outLeft = presenceL_.process(outLeft);
+                outRight = presenceR_.process(outRight);
+            }
+            if (lastChorus_ > 0.001f)
+                applyChorus(outLeft, outRight);
+            left[i] = lab::dsp::softClip(outLeft, 0.62f, 0.95f);
+            right[i] = lab::dsp::softClip(outRight, 0.62f, 0.95f);
         }
 
         idleFrames_ = sounding ? 0 : idleFrames_ + count;

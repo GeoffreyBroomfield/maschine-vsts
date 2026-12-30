@@ -1,7 +1,10 @@
 #pragma once
 
+#include "dsp/DelayLine.h"
 #include "dsp/Envelope.h"
+#include "dsp/EnvelopeFollower.h"
 #include "dsp/LadderFilter.h"
+#include "dsp/OnePole.h"
 #include "dsp/Smoother.h"
 #include "SnarlWavetable.h"
 
@@ -33,6 +36,13 @@ struct Settings
     float decaySeconds = 0.4f;
     float sustain = 0.55f;
     float releaseSeconds = 0.25f;
+
+    // Appended FX and chord controls. Older presets omit these and get the defaults.
+    float shape = 0.f;    // 0 soft, 1 fold, 2 hard
+    float glue = 0.f;     // multiband OTT-style compression
+    float presence = 0.f; // 2.4 kHz peaking EQ
+    float chorus = 0.f;
+    float chord = 0.f;    // 0 off, 1 octave, 2 fifth, 3 major, 4 minor, 5 sus2, 6 min7, 7 maj7
 };
 
 class Engine
@@ -51,6 +61,7 @@ private:
     {
         bool held = false;
         int pitch = -1;
+        int rootPitch = -1;
         int noteId = -1;
         uint64_t serial = 0;
         float velocity = 0.f;
@@ -72,9 +83,33 @@ private:
         bool active() const { return !env.idle(); }
     };
 
+    struct Biquad
+    {
+        float b0 = 1.f, b1 = 0.f, b2 = 0.f, a1 = 0.f, a2 = 0.f, z1 = 0.f, z2 = 0.f;
+
+        void reset()
+        {
+            z1 = z2 = 0.f;
+        }
+        void setPeaking(float hz, float q, float gainDb, float sampleRate);
+        float process(float x);
+    };
+
+    struct GlueState
+    {
+        lab::dsp::OnePole lpLowL, lpMidL, lpLowR, lpMidR;
+        lab::dsp::EnvelopeFollower env[3];
+
+        void prepare(float sampleRate);
+        void reset();
+    };
+
     void updateEnvelope();
     void updateControl(bool snap);
+    int chooseVoice();
     void startVoice(int slot, int pitch, int noteId, float velocity, uint64_t serial);
+    void applyGlue(float &left, float &right);
+    void applyChorus(float &left, float &right);
 
     int framesToControl_ = 0;
     int idleFrames_ = 0;
@@ -98,6 +133,16 @@ private:
     lab::dsp::Smoother level_;
     lab::dsp::Smoother lfoDepth_;
     lab::dsp::Smoother filterEg_;
+    lab::dsp::Smoother glue_;
+    lab::dsp::Smoother presence_;
+    lab::dsp::Smoother chorus_;
+
+    Biquad presenceL_;
+    Biquad presenceR_;
+    GlueState glueState_;
+    lab::dsp::DelayLine chorusDelayL_;
+    lab::dsp::DelayLine chorusDelayR_;
+    float chorusPhase_ = 0.f;
 
     int lastWave_ = 3;
     int lastLfoRate_ = 3;
@@ -112,6 +157,11 @@ private:
     float lastLevel_ = 0.78f;
     float lastLfoDepth_ = 0.f;
     float lastFilterEg_ = 0.25f;
+    float lastShape_ = 0.f;
+    float lastGlue_ = 0.f;
+    float lastPresence_ = 0.f;
+    float lastChorus_ = 0.f;
+    float lastPresenceGainDb_ = -100.f;
     float lastMorphMod_ = 0.35f;
     float lastCutoffModOctaves_ = 11.77f;
     float lastSideGain_ = 0.f;

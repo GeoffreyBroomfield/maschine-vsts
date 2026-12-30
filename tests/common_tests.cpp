@@ -629,6 +629,11 @@ void testSnarl()
     hot.decaySeconds = 0.01f;
     hot.sustain = 1.f;
     hot.releaseSeconds = 0.02f;
+    hot.shape = 1.f;
+    hot.glue = 1.f;
+    hot.presence = 1.f;
+    hot.chorus = 1.f;
+    hot.chord = 3.f;
     extreme.setSettings(hot);
     extreme.setTransport(174.f, true, 12.5, true);
     extreme.noteOn(96, 1, 1.f);
@@ -666,6 +671,11 @@ void testSnarl()
         CHECK(s.decaySeconds >= 0.005f && s.decaySeconds <= 4.f);
         CHECK(s.sustain >= 0.f && s.sustain <= 1.f);
         CHECK(s.releaseSeconds >= 0.01f && s.releaseSeconds <= 5.f);
+        CHECK(s.shape >= 0.f && s.shape <= 2.f);
+        CHECK(s.glue >= 0.f && s.glue <= 1.f);
+        CHECK(s.presence >= 0.f && s.presence <= 1.f);
+        CHECK(s.chorus >= 0.f && s.chorus <= 1.f);
+        CHECK(s.chord >= 0.f && s.chord <= 7.f);
     }
 }
 
