@@ -36,6 +36,16 @@ enum Param : Steinberg::Vst::ParamID {
     kChorus,
     kChord,
     kSubRoot,
+    // Appended v2 controls: warp, sub shape, noise and oscillator tuning
+    kWarp,
+    kWarpAmount,
+    kSubShape,
+    kNoiseType,
+    kNoiseLevel,
+    kNoisePitch,
+    kNoiseWidth,
+    kOscOct,
+    kOscFine,
     kNumParams
 };
 
@@ -54,6 +64,14 @@ inline constexpr int kShapeCount = 3;
 
 inline const char *const kChordLabels[] = {"Off", "Octave", "Fifth", "Major", "Minor", "Sus2", "Min7", "Maj7"};
 inline constexpr int kChordCount = 8;
+
+inline const char *const kWarpLabels[] = {"Off", "Sync", "Bend +", "Bend -", "Mirror", "Quantize", "FM", "AM",
+                                            "4 Saw", "Peak"};
+inline constexpr int kWarpCount = 10;
+inline const char *const kSubShapeLabels[] = {"Sine", "Tri", "Square", "Saw"};
+inline constexpr int kSubShapeCount = 4;
+inline const char *const kNoiseTypeLabels[] = {"White", "Pink", "Brown", "Blue", "Crush"};
+inline constexpr int kNoiseTypeCount = 5;
 
 inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Wave"), STR16("Wave"), STR16(""), Scale::Linear, Display::Choice, 0.0,
@@ -85,6 +103,18 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Chord"), STR16("Chord"), STR16(""), Scale::Linear, Display::Choice, 0.0,
      static_cast<double>(kChordCount - 1), 0.0, kChordLabels, kChordCount},
     {STR16("Sub Root"), STR16("Sub Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
+    {STR16("Warp"), STR16("Warp"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kWarpCount - 1), 0.0, kWarpLabels, kWarpCount},
+    {STR16("Warp Amt"), STR16("Warp Amt"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Sub Shape"), STR16("Sub Shape"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kSubShapeCount - 1), 0.0, kSubShapeLabels, kSubShapeCount},
+    {STR16("Noise Type"), STR16("Noise"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kNoiseTypeCount - 1), 0.0, kNoiseTypeLabels, kNoiseTypeCount},
+    {STR16("Noise Level"), STR16("Noise Lvl"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Noise Pitch"), STR16("Noise Pitch"), STR16(""), Scale::Exponential, Display::Frequency, 100.0, 16000.0, 16000.0},
+    {STR16("Noise Width"), STR16("Noise Width"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Osc Oct"), STR16("Osc Oct"), STR16("oct"), Scale::Linear, Display::Number, -2.0, 2.0, 0.0},
+    {STR16("Osc Fine"), STR16("Osc Fine"), STR16("ct"), Scale::Linear, Display::Number, -100.0, 100.0, 0.0},
 }};
 
 } // namespace snarl

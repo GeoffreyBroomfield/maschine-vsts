@@ -44,6 +44,17 @@ struct Settings
     float chorus = 0.f;
     float chord = 0.f;    // 0 off, 1 octave, 2 fifth, 3 major, 4 minor, 5 sus2, 6 min7, 7 maj7
     float subRoot = 0.f;
+
+    // Appended v2 controls: warp, sub shape, noise and oscillator tuning.
+    float warp = 0.f;        // 0 off, 1 sync, 2 bend+, 3 bend-, 4 mirror, 5 quantize, 6 fm, 7 am, 8 4saw, 9 peak
+    float warpAmount = 0.f;
+    float subShape = 0.f;    // 0 sine, 1 triangle, 2 square, 3 saw
+    float noiseType = 0.f;   // 0 white, 1 pink, 2 brown, 3 blue, 4 crush
+    float noiseLevel = 0.f;
+    float noisePitch = 16000.f; // low-pass cutoff on the noise, Hz
+    float noiseWidth = 0.f;  // 0 mono, 1 stereo
+    float oscOct = 0.f;      // octaves, -2..+2
+    float oscFine = 0.f;     // cents, -100..+100
 };
 
 class Engine
@@ -70,6 +81,13 @@ private:
         float inc[kNumUnison] = {};
         float phase[kNumUnison] = {};
         float subPhase = 0.f;
+        uint32_t noiseState[2] = {};
+        uint32_t noiseClock[2] = {};
+        float noisePink[2][3] = {};
+        float noiseBrown[2] = {};
+        float noiseLast[2] = {};
+        float noiseCrush[2] = {};
+        float noiseLp[2] = {};
         int mip = kNumMips - 1;
         float panL = 0.70710678f;
         float panR = 0.70710678f;
@@ -107,6 +125,7 @@ private:
 
     void updateEnvelope();
     void updateControl(bool snap);
+    float noiseSample(Voice &voice, int channel, int type, float coef);
     int chooseVoice();
     void startVoice(int slot, int pitch, int noteId, float velocity, uint64_t serial);
     void applyGlue(float &left, float &right);
@@ -138,6 +157,9 @@ private:
     lab::dsp::Smoother presence_;
     lab::dsp::Smoother chorus_;
     lab::dsp::Smoother subRoot_;
+    lab::dsp::Smoother warpAmount_;
+    lab::dsp::Smoother noise_;
+    lab::dsp::Smoother noiseWidth_;
 
     Biquad presenceL_;
     Biquad presenceR_;
@@ -166,6 +188,16 @@ private:
     float lastPresenceGainDb_ = -100.f;
     float lastSubRoot_ = 0.f;
     float lastSubRatio_ = 1.f;
+    float lastWarp_ = 0.f;
+    float lastWarpAmount_ = 0.f;
+    float lastWarpFactor_ = 1.f;
+    float lastSubShape_ = 0.f;
+    float lastNoiseType_ = 0.f;
+    float lastNoise_ = 0.f;
+    float lastNoisePitch_ = 16000.f;
+    float lastNoiseWidth_ = 0.f;
+    float lastNoiseCoef_ = 1.f;
+    float lastOscRatio_ = 1.f;
     float lastMorphMod_ = 0.35f;
     float lastCutoffModOctaves_ = 11.77f;
     float lastSideGain_ = 0.f;

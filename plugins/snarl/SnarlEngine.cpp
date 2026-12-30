@@ -25,6 +25,7 @@ constexpr float kFilterEgOctaves = 4.0f;
 constexpr float kLadderMaxResonance = 3.4f;
 constexpr float kLadderMakeupScale = 1.05f;
 constexpr float kSubGain = 0.75f;
+constexpr float kNoiseGain = 0.55f;
 
 constexpr float kGlueLowThreshold[3] = {0.03f, 0.015f, 0.008f};
 constexpr float kGlueHighThreshold[3] = {0.35f, 0.25f, 0.18f};
@@ -91,6 +92,61 @@ float tableRead(const WavetableSet &tables, int bank, int frame0, int frame1, fl
     return y0 + (y1 - y0) * blend;
 }
 
+float fract(float x) { return x - std::floor(x); }
+
+float warpPhase(int mode, float amount, float phase)
+{
+    const float a = std::clamp(amount, 0.f, 1.f);
+    const float p = fract(phase);
+    if (a <= 0.f || mode <= 0)
+        return p;
+    switch (mode) {
+    case 1: return fract(p * (1.f + 7.f * a)); // Sync
+    case 2: return std::pow(p, 1.f + 3.f * a); // Bend+
+    case 3: return 1.f - std::pow(1.f - p, 1.f + 3.f * a); // Bend-
+    case 4: return p + ((1.f - std::fabs(2.f * p - 1.f)) - p) * a; // Mirror
+    case 5: return p + (std::floor(p * 8.f) / 8.f - p) * a; // Quantize
+    case 6: return fract(p + a * 0.30f * std::sin(kTwoPi * 2.f * p)); // FM
+    case 7: return p; // AM applies gain only
+    case 8: return p + (fract(p * 4.f) - p) * a; // 4 Saw
+    case 9: return p + ((1.f - std::fabs(2.f * p - 1.f)) - p) * a; // Peak
+    default: return p;
+    }
+}
+
+float warpGain(int mode, float amount, float phase)
+{
+    if (mode != 7 || amount <= 0.f)
+        return 1.f;
+    const float a = std::clamp(amount, 0.f, 1.f);
+    const float p = fract(phase);
+    return (1.f - a) + a * std::sin(kTwoPi * 2.f * p);
+}
+
+float warpHarmonicFactor(int mode, float amount)
+{
+    const float a = std::clamp(amount, 0.f, 1.f);
+    switch (mode) {
+    case 1: return 1.f + 7.f * a;
+    case 4: case 9: return 1.f + a;
+    case 5: return 1.f + 2.f * a;
+    case 6: case 8: return 1.f + 3.f * a;
+    case 7: return 1.f + 2.f * a;
+    default: return 1.f;
+    }
+}
+
+float subShapeValue(int shape, float phase)
+{
+    const float p = fract(phase);
+    switch (shape) {
+    case 1: return p < 0.5f ? 4.f * p - 1.f : 3.f - 4.f * p;
+    case 2: return p < 0.5f ? 0.8f : -0.8f;
+    case 3: return 2.f * p - 1.f;
+    default: return std::sin(kTwoPi * p);
+    }
+}
+
 } // namespace
 
 void Engine::updateEnvelope()
@@ -102,6 +158,47 @@ void Engine::updateEnvelope()
     envelope_.decay = lab::dsp::Adsr::fallCoef(decay, sampleRate_);
     envelope_.sustain = std::clamp(settings_.sustain, 0.f, 1.f);
     envelope_.release = lab::dsp::Adsr::fallCoef(release, sampleRate_);
+}
+
+float Engine::noiseSample(Voice &voice, int channel, int type, float coef)
+{
+    uint32_t &state = voice.noiseState[channel];
+    state = state * 1664525u + 1013904223u;
+    const float white = static_cast<float>((state >> 8) & 0x00FFFFFFu) / 8388607.5f - 1.f;
+    float value = white;
+    switch (type) {
+    case 1: { // pink
+        float *p = voice.noisePink[channel];
+        p[0] = 0.99765f * p[0] + white * 0.0990460f;
+        p[1] = 0.96300f * p[1] + white * 0.2965164f;
+        p[2] = 0.57000f * p[2] + white * 1.0526913f;
+        value = (p[0] + p[1] + p[2] + white * 0.1848f) * 0.25f;
+        break;
+    }
+    case 2: { // brown
+        float &b = voice.noiseBrown[channel];
+        b = std::clamp(b + white * 0.05f, -1.f, 1.f) * 0.996f;
+        value = b;
+        break;
+    }
+    case 3: { // blue
+        const float diff = (white - voice.noiseLast[channel]) * 0.5f;
+        voice.noiseLast[channel] = white;
+        value = diff;
+        break;
+    }
+    case 4: { // crush
+        voice.noiseClock[channel] += 1u;
+        if ((voice.noiseClock[channel] & 31u) == 0u)
+            voice.noiseCrush[channel] = std::floor(white * 6.f) / 6.f;
+        value = voice.noiseCrush[channel];
+        break;
+    }
+    default: break;
+    }
+    float &lp = voice.noiseLp[channel];
+    lp += coef * (value - lp);
+    return lp;
 }
 
 void Engine::Biquad::setPeaking(float hz, float q, float gainDb, float sampleRate)
@@ -159,7 +256,8 @@ void Engine::prepare(double sampleRate)
     tables_ = &wavetables();
 
     for (lab::dsp::Smoother *smoother : {&morph_, &cutoffOctaves_, &resonance_, &drive_, &unison_, &sub_, &level_,
-                                         &lfoDepth_, &filterEg_, &glue_, &presence_, &chorus_, &subRoot_})
+                                         &lfoDepth_, &filterEg_, &glue_, &presence_, &chorus_, &subRoot_,
+                                         &warpAmount_, &noise_, &noiseWidth_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     glueState_.prepare(sampleRate_);
@@ -194,6 +292,20 @@ void Engine::reset()
     lastSubRoot_ = std::clamp(settings_.subRoot, -24.f, 24.f);
     lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
     subRoot_.reset(lastSubRoot_);
+    lastWarp_ = std::clamp(static_cast<float>(std::lround(settings_.warp)), 0.f, 9.f);
+    lastWarpAmount_ = std::clamp(settings_.warpAmount, 0.f, 1.f);
+    lastWarpFactor_ = warpHarmonicFactor(static_cast<int>(lastWarp_), lastWarpAmount_);
+    warpAmount_.reset(lastWarpAmount_);
+    lastSubShape_ = std::clamp(static_cast<float>(std::lround(settings_.subShape)), 0.f, 3.f);
+    lastNoiseType_ = std::clamp(static_cast<float>(std::lround(settings_.noiseType)), 0.f, 4.f);
+    lastNoise_ = std::clamp(settings_.noiseLevel, 0.f, 1.f);
+    lastNoisePitch_ = std::clamp(settings_.noisePitch, 100.f, 16000.f);
+    lastNoiseCoef_ = std::clamp(1.f - std::exp(-kTwoPi * lastNoisePitch_ / sampleRate_), 0.005f, 1.f);
+    lastNoiseWidth_ = std::clamp(settings_.noiseWidth, 0.f, 1.f);
+    noise_.reset(lastNoise_);
+    noiseWidth_.reset(lastNoiseWidth_);
+    lastOscRatio_ = std::exp2(std::clamp(settings_.oscOct, -2.f, 2.f)
+                              + std::clamp(settings_.oscFine, -100.f, 100.f) / 1200.f);
     chorusPhase_ = 0.f;
     presenceL_.reset();
     presenceR_.reset();
@@ -266,6 +378,13 @@ void Engine::startVoice(int slot, int pitch, int noteId, float velocity, uint64_
     voice.phase[1] = 0.31f;
     voice.phase[2] = 0.67f;
     voice.subPhase = 0.f;
+    for (int channel = 0; channel < 2; ++channel) {
+        voice.noiseState[channel] = 0x9e3779b9u
+            ^ (static_cast<uint32_t>(slot + 1) * 0x85ebca6bu)
+            ^ (static_cast<uint32_t>(serial) * 0xc2b2ae35u)
+            ^ (channel ? 0xa5a5a5a5u : 0u);
+        voice.noiseClock[channel] = static_cast<uint32_t>(slot * 131 + channel * 17);
+    }
     voice.mip = mipForIncrement(voice.baseInc);
 
     const float pos = kPanSpread[slot] * lastUnison_;
@@ -375,6 +494,9 @@ void Engine::updateControl(bool snap)
     const float presenceTarget = std::clamp(settings_.presence, 0.f, 1.f);
     const float chorusTarget = std::clamp(settings_.chorus, 0.f, 1.f);
     const float subRootTarget = std::clamp(settings_.subRoot, -24.f, 24.f);
+    const float warpAmountTarget = std::clamp(settings_.warpAmount, 0.f, 1.f);
+    const float noiseTarget = std::clamp(settings_.noiseLevel, 0.f, 1.f);
+    const float noiseWidthTarget = std::clamp(settings_.noiseWidth, 0.f, 1.f);
 
     if (snap) {
         morph_.reset(morphTarget);
@@ -390,6 +512,9 @@ void Engine::updateControl(bool snap)
         presence_.reset(presenceTarget);
         chorus_.reset(chorusTarget);
         subRoot_.reset(subRootTarget);
+        warpAmount_.reset(warpAmountTarget);
+        noise_.reset(noiseTarget);
+        noiseWidth_.reset(noiseWidthTarget);
     }
 
     lastMorph_ = morph_.next(morphTarget);
@@ -406,6 +531,17 @@ void Engine::updateControl(bool snap)
     lastChorus_ = chorus_.next(chorusTarget);
     lastSubRoot_ = subRoot_.next(subRootTarget);
     lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    lastWarpAmount_ = warpAmount_.next(warpAmountTarget);
+    lastNoise_ = noise_.next(noiseTarget);
+    lastNoiseWidth_ = noiseWidth_.next(noiseWidthTarget);
+    lastWarp_ = std::clamp(static_cast<float>(std::lround(settings_.warp)), 0.f, 9.f);
+    lastWarpFactor_ = warpHarmonicFactor(static_cast<int>(lastWarp_), lastWarpAmount_);
+    lastSubShape_ = std::clamp(static_cast<float>(std::lround(settings_.subShape)), 0.f, 3.f);
+    lastNoiseType_ = std::clamp(static_cast<float>(std::lround(settings_.noiseType)), 0.f, 4.f);
+    lastNoisePitch_ = std::clamp(settings_.noisePitch, 100.f, 16000.f);
+    lastNoiseCoef_ = std::clamp(1.f - std::exp(-kTwoPi * lastNoisePitch_ / sampleRate_), 0.005f, 1.f);
+    lastOscRatio_ = std::exp2(std::clamp(settings_.oscOct, -2.f, 2.f)
+                              + std::clamp(settings_.oscFine, -100.f, 100.f) / 1200.f);
 
     lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, kNumBanks - 1);
     lastLfoRate_ = std::clamp(static_cast<int>(std::lround(settings_.lfoRate)), 0, kLfoRateCount - 1);
@@ -461,10 +597,11 @@ void Engine::updateControl(bool snap)
         voice.openMix = lab::dsp::smoothstep((rawCutoffHz - 9000.f) / 5000.f);
         voice.openGain = kFilterInputGain * makeup / (1.f + resonance);
 
-        voice.inc[0] = voice.baseInc;
-        voice.inc[1] = std::min(voice.baseInc * std::exp2(-cents / 1200.f), 0.45f);
-        voice.inc[2] = std::min(voice.baseInc * std::exp2(cents / 1200.f), 0.45f);
-        voice.mip = mipForIncrement(voice.baseInc);
+        const float oscInc = std::min(voice.baseInc * lastOscRatio_, 0.45f);
+        voice.inc[0] = oscInc;
+        voice.inc[1] = std::min(oscInc * std::exp2(-cents / 1200.f), 0.45f);
+        voice.inc[2] = std::min(oscInc * std::exp2(cents / 1200.f), 0.45f);
+        voice.mip = mipForIncrement(std::min(oscInc * lastWarpFactor_, 0.45f));
 
         const float pos = kPanSpread[slot] * lastUnison_;
         const float angle = (pos + 1.f) * 0.25f * lab::dsp::kPi;
@@ -582,12 +719,17 @@ bool Engine::render(float *left, float *right, int frames)
                 if (voice.phase[2] >= 1.f)
                     voice.phase[2] -= 1.f;
 
-                float osc = tableRead(*tables_, lastWave_, frame0, frame1, frameBlend, voice.mip, voice.phase[0]);
+                const int warpMode = static_cast<int>(lastWarp_);
+                auto readOsc = [&](float phase) {
+                    const float warped = warpPhase(warpMode, lastWarpAmount_, phase);
+                    const float sample =
+                        tableRead(*tables_, lastWave_, frame0, frame1, frameBlend, voice.mip, warped);
+                    return sample * warpGain(warpMode, lastWarpAmount_, phase);
+                };
+                float osc = readOsc(voice.phase[0]);
                 if (lastSideGain_ > 0.001f) {
-                    const float side1 =
-                        tableRead(*tables_, lastWave_, frame0, frame1, frameBlend, voice.mip, voice.phase[1]);
-                    const float side2 =
-                        tableRead(*tables_, lastWave_, frame0, frame1, frameBlend, voice.mip, voice.phase[2]);
+                    const float side1 = readOsc(voice.phase[1]);
+                    const float side2 = readOsc(voice.phase[2]);
                     osc = (osc + lastSideGain_ * (side1 + side2)) * lastOscNorm_;
                 }
 
@@ -607,11 +749,22 @@ bool Engine::render(float *left, float *right, int frames)
                 voice.subPhase += voice.baseInc * 0.5f * lastSubRatio_;
                 if (voice.subPhase >= 1.f)
                     voice.subPhase -= 1.f;
-                filtered += std::sin(kTwoPi * voice.subPhase) * lastSub_ * kSubGain;
+                filtered += subShapeValue(static_cast<int>(lastSubShape_), voice.subPhase) * lastSub_ * kSubGain;
 
-                const float sample = filtered * amp * voice.velocity * kVoiceGain;
-                sumLeft += sample * voice.panL;
-                sumRight += sample * voice.panR;
+                float noiseL = 0.f;
+                float noiseR = 0.f;
+                if (lastNoise_ > 0.001f) {
+                    const int noiseType = static_cast<int>(lastNoiseType_);
+                    const float n0 = noiseSample(voice, 0, noiseType, lastNoiseCoef_);
+                    const float n1 = noiseSample(voice, 1, noiseType, lastNoiseCoef_);
+                    const float mid = 0.5f * (n0 + n1);
+                    noiseL = (mid + (n0 - mid) * lastNoiseWidth_) * lastNoise_ * kNoiseGain;
+                    noiseR = (mid + (n1 - mid) * lastNoiseWidth_) * lastNoise_ * kNoiseGain;
+                }
+
+                const float voiceAmp = amp * voice.velocity * kVoiceGain;
+                sumLeft += (filtered * voiceAmp + noiseL * voiceAmp) * voice.panL;
+                sumRight += (filtered * voiceAmp + noiseR * voiceAmp) * voice.panR;
                 sounding = true;
             }
 

@@ -12,7 +12,7 @@ struct Preset
     Settings settings;
 };
 
-inline constexpr int kPresetCount = 39;
+inline constexpr int kPresetCount = 45;
 
 inline const char *const kPresetNames[kPresetCount] = {
     "Init",       "Wub 1/8",     "Wub 1/16",  "Dub Scream", "Optimus",     "Vowel Bass", "Vowel Lead",
@@ -21,6 +21,7 @@ inline const char *const kPresetNames[kPresetCount] = {
     "Bass House Bark", "House Stab", "Future Chords", "Minor Pad", "UKG Pluck", "Future Funk Lead",
     "Synth Brass", "Chord Organ", "Saw Stack", "French Slap Bass", "French Drive Bass", "Disco Pluck Seq",
     "Disco Brass Stab", "Juno Strings", "Nu-Disco Pad", "DX EP Keys", "Talkbox Lead", "French Glide Lead",
+    "Sync Lead", "Mirror Pad", "Quantize Pluck", "FM Bell", "Noise Wash", "Sync Funk Bass",
 };
 
 inline const std::array<Preset, kPresetCount> kPresets = {{
@@ -102,6 +103,24 @@ inline const std::array<Preset, kPresetCount> kPresets = {{
                               0.18f, 0.006f, 0.400f, 0.78f, 0.28f, 0.f, 0.46f, 0.40f, 0.22f, 0.f, 0.f}},
     {"French Glide Lead", Settings{3.f, 0.52f, 9500.f, 0.18f, 0.40f, 0.64f, 0.00f, 0.75f, 4.f, 0.16f, 1.f,
                                    0.30f, 0.003f, 0.340f, 0.74f, 0.30f, 0.f, 0.46f, 0.32f, 0.20f, 0.f, 0.f}},
+    {"Sync Lead", Settings{2.f, 0.55f, 9000.f, 0.20f, 0.25f, 0.75f, 0.10f, 0.78f, 3.f, 0.15f, 0.f, 0.30f,
+                           0.004f, 0.350f, 0.75f, 0.30f, 0.f, 0.30f, 0.25f, 0.20f, 0.f, 0.f,
+                           1.f, 0.55f, 0.f, 0.f, 0.f, 16000.f, 0.f, 0.f, 0.f}},
+    {"Mirror Pad", Settings{3.f, 0.45f, 4200.f, 0.15f, 0.08f, 0.90f, 0.05f, 0.72f, 1.f, 0.25f, 0.f, 0.10f,
+                            0.500f, 1.200f, 0.85f, 1.80f, 0.f, 0.35f, 0.10f, 0.75f, 0.f, 0.f,
+                            4.f, 0.65f, 0.f, 0.f, 0.f, 16000.f, 0.f, 0.f, 0.f}},
+    {"Quantize Pluck", Settings{1.f, 0.40f, 6500.f, 0.30f, 0.20f, 0.35f, 0.15f, 0.78f, 4.f, 0.10f, 0.f, 0.50f,
+                                0.001f, 0.160f, 0.05f, 0.12f, 0.f, 0.35f, 0.20f, 0.10f, 0.f, 0.f,
+                                5.f, 0.75f, 0.f, 0.f, 0.f, 16000.f, 0.f, 0.f, 0.f}},
+    {"FM Bell", Settings{2.f, 0.65f, 9500.f, 0.12f, 0.10f, 0.20f, 0.10f, 0.75f, 3.f, 0.08f, 0.f, 0.35f,
+                         0.001f, 0.720f, 0.20f, 0.65f, 0.f, 0.25f, 0.20f, 0.20f, 0.f, 0.f,
+                         6.f, 0.60f, 0.f, 0.f, 0.f, 16000.f, 0.f, 0.f, 0.f}},
+    {"Noise Wash", Settings{0.f, 0.30f, 4800.f, 0.18f, 0.15f, 0.80f, 0.10f, 0.72f, 2.f, 0.20f, 0.f, 0.10f,
+                            0.700f, 1.300f, 0.80f, 1.80f, 0.f, 0.30f, 0.05f, 0.50f, 0.f, 0.f,
+                            0.f, 0.f, 0.f, 1.f, 0.60f, 4200.f, 0.80f, 0.f, 0.f}},
+    {"Sync Funk Bass", Settings{3.f, 0.35f, 2400.f, 0.30f, 0.35f, 0.35f, 0.55f, 0.78f, 3.f, 0.10f, 1.f, 0.60f,
+                                0.002f, 0.220f, 0.15f, 0.10f, 0.f, 0.45f, 0.30f, 0.05f, 0.f, 0.f,
+                                1.f, 0.45f, 2.f, 0.f, 0.f, 16000.f, 0.f, 0.f, 0.f}},
 }};
 
 } // namespace snarl

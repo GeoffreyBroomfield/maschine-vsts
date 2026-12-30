@@ -22,7 +22,7 @@ constexpr const char *kVendor = "Geoffrey Broomfield";
 constexpr const char *kName = "Snarl";
 
 constexpr uint32_t kStateMagic = lab::vst::stateMagic('S', 'N', 'R', 'L');
-constexpr uint32_t kStateVersion = 1;
+constexpr uint32_t kStateVersion = 2;
 
 class Plugin : public lab::vst::ParamEffect
 {
@@ -108,6 +108,15 @@ public:
         settings.chorus = static_cast<float>(plain(kChorus));
         settings.chord = static_cast<float>(plain(kChord));
         settings.subRoot = static_cast<float>(plain(kSubRoot));
+        settings.warp = static_cast<float>(plain(kWarp));
+        settings.warpAmount = static_cast<float>(plain(kWarpAmount));
+        settings.subShape = static_cast<float>(plain(kSubShape));
+        settings.noiseType = static_cast<float>(plain(kNoiseType));
+        settings.noiseLevel = static_cast<float>(plain(kNoiseLevel));
+        settings.noisePitch = static_cast<float>(plain(kNoisePitch));
+        settings.noiseWidth = static_cast<float>(plain(kNoiseWidth));
+        settings.oscOct = static_cast<float>(plain(kOscOct));
+        settings.oscFine = static_cast<float>(plain(kOscFine));
         engine_.setSettings(settings);
 
         double tempo = 0.0;
@@ -181,6 +190,15 @@ private:
         setPlainValue(kChorus, s.chorus);
         setPlainValue(kChord, s.chord);
         setPlainValue(kSubRoot, s.subRoot);
+        setPlainValue(kWarp, s.warp);
+        setPlainValue(kWarpAmount, s.warpAmount);
+        setPlainValue(kSubShape, s.subShape);
+        setPlainValue(kNoiseType, s.noiseType);
+        setPlainValue(kNoiseLevel, s.noiseLevel);
+        setPlainValue(kNoisePitch, s.noisePitch);
+        setPlainValue(kNoiseWidth, s.noiseWidth);
+        setPlainValue(kOscOct, s.oscOct);
+        setPlainValue(kOscFine, s.oscFine);
         activePreset_ = index;
     }
 

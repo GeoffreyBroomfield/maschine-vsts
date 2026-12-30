@@ -678,7 +678,93 @@ void testSnarl()
         CHECK(s.chorus >= 0.f && s.chorus <= 1.f);
         CHECK(s.chord >= 0.f && s.chord <= 7.f);
         CHECK(s.subRoot >= -24.f && s.subRoot <= 24.f);
+        CHECK(s.warp >= 0.f && s.warp <= 9.f);
+        CHECK(s.warpAmount >= 0.f && s.warpAmount <= 1.f);
+        CHECK(s.subShape >= 0.f && s.subShape <= 3.f);
+        CHECK(s.noiseType >= 0.f && s.noiseType <= 4.f);
+        CHECK(s.noiseLevel >= 0.f && s.noiseLevel <= 1.f);
+        CHECK(s.noisePitch >= 100.f && s.noisePitch <= 16000.f);
+        CHECK(s.noiseWidth >= 0.f && s.noiseWidth <= 1.f);
+        CHECK(s.oscOct >= -2.f && s.oscOct <= 2.f);
+        CHECK(s.oscFine >= -100.f && s.oscFine <= 100.f);
     }
+}
+
+void testSnarlV2()
+{
+    auto render = [](const snarl::Settings &settings) {
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        std::vector<float> left(4096, 0.f);
+        std::vector<float> right(4096, 0.f);
+        engine.noteOn(48, 1, 0.9f);
+        for (int done = 0; done < 4096;) {
+            const int count = std::min(4096 - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    snarl::Settings base;
+    base.wave = 3.f;
+    base.morph = 0.3f;
+    base.cutoffHz = 6000.f;
+    base.attackSeconds = 0.001f;
+    base.decaySeconds = 0.2f;
+    base.sustain = 0.8f;
+    base.releaseSeconds = 0.1f;
+
+    const std::vector<float> plain = render(base);
+    for (int mode = 1; mode <= 9; ++mode) {
+        snarl::Settings off = base;
+        off.warp = static_cast<float>(mode);
+        off.warpAmount = 0.f;
+        CHECK(render(off) == plain);
+        snarl::Settings wet = off;
+        wet.warpAmount = 0.65f;
+        CHECK(render(wet) != plain);
+    }
+
+    snarl::Settings sub = base;
+    sub.wave = 0.f;
+    sub.sub = 1.f;
+    sub.morph = 0.f;
+    sub.cutoffHz = 12000.f;
+    const std::vector<float> subSine = render(sub);
+    for (int shape = 1; shape <= 3; ++shape) {
+        snarl::Settings s = sub;
+        s.subShape = static_cast<float>(shape);
+        CHECK(render(s) != subSine);
+    }
+
+    snarl::Settings noise = base;
+    noise.wave = 0.f;
+    noise.morph = 0.f;
+    noise.noiseLevel = 0.6f;
+    const std::vector<float> white = render(noise);
+    for (int type = 1; type <= 4; ++type) {
+        snarl::Settings s = noise;
+        s.noiseType = static_cast<float>(type);
+        CHECK(render(s) != white);
+    }
+    snarl::Settings noNoise = noise;
+    noNoise.noiseLevel = 0.f;
+    CHECK(render(noise) != render(noNoise));
+    snarl::Settings noiseLow = noise;
+    noiseLow.noisePitch = 300.f;
+    CHECK(render(noiseLow) != render(noise));
+    snarl::Settings noiseWide = noise;
+    noiseWide.noiseWidth = 1.f;
+    CHECK(render(noiseWide) != render(noise));
+
+    snarl::Settings octave = base;
+    octave.oscOct = 1.f;
+    CHECK(render(octave) != plain);
+    snarl::Settings fine = base;
+    fine.oscFine = 40.f;
+    CHECK(render(fine) != plain);
 }
 
 void testSubRootTuning()
@@ -830,6 +916,7 @@ int main()
     testAfterglowWaves();
     testAfterglowVoiceSteal();
     testSnarl();
+    testSnarlV2();
     testSubRootTuning();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;

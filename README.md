@@ -110,7 +110,7 @@ attack and a decaying tail.
 | Level | 0 – 1 gain, shown in dB | 0.78 |
 | Sub Root | −24 – +24 st | 0 st |
 
-### Snarl — instrument, 8 voices, three parameter pages
+### Snarl — instrument, 8 voices, four parameter pages
 
 A wavetable synth built for the two-display problem: a small bank of bold tables, one shape/motion page, one
 envelope page and a preset page. Seven banks — Basic, Pulse, Sync, Saw, Formant, Growl and Fold — each morph
@@ -119,24 +119,31 @@ and Formant are the talking-bass end; Pulse, Sync, Saw and Fold cover electro st
 Basic is the plain shapes.
 
 Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
-Sub adds a clean sine an octave below the note after the filter, and Sub Root offsets it by −24 to +24 semitones
-while it keeps tracking the played note (0 st is the original octave-down sub). Drive saturates after the filter,
-so the bite stays when the cutoff is low. Shape picks the drive curve: Soft is the original tanh, Fold is a
-wavefolder for the growl/bark end, and Hard is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and
-2.5 kHz crossovers) that lifts quiet harmonics and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark
-band, and Chorus is a short stereo chorus for width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is
-fully bypassed at 14 kHz, so wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32,
-with triplets) and moves Morph and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives
-the amplifier and, through Filter EG, the cutoff (±4 octaves). Chord maps a single note to Off, Octave, Fifth,
-Major, Minor, Sus2, Min7 or Maj7; the chord notes are real voices, so four-note chords use four of the eight voices.
-No delay or reverb: pair it with Rumble.
+Sub adds a sub oscillator an octave below the note after the filter, with Sub Shape choosing Sine, Tri, Square or
+Saw, and Sub Root offsets it by −24 to +24 semitones while it keeps tracking the played note (0 st is the original
+octave-down sub). A separate noise layer offers White, Pink, Brown, Blue or Crush noise with Level, Pitch
+(a 100 Hz–16 kHz low-pass) and stereo Width. Warp reshapes the wavetable phase with off, Sync, Bend+, Bend−,
+Mirror, Quantize, FM, AM, 4 Saw and Peak; Warp Amt sets the depth. Osc Oct and Osc Fine tune the main oscillator
+in octaves and cents without moving the sub. Drive saturates after the filter, so the bite stays when the cutoff is
+low. Shape picks the drive curve: Soft is the original tanh, Fold is a wavefolder for the growl/bark end, and Hard
+is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and 2.5 kHz crossovers) that lifts quiet harmonics
+and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark band, and Chorus is a short stereo chorus for
+width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is fully bypassed at 14 kHz, so
+wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32, with triplets) and moves Morph
+and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives the amplifier and, through
+Filter EG, the cutoff (±4 octaves). Chord maps a single note to Off, Octave, Fifth, Major, Minor, Sus2, Min7 or
+Maj7; the chord notes are real voices, so four-note chords use four of the eight voices. No delay or reverb: pair
+it with Rumble.
 
 Page 3 holds the preset selector and the FX/chord controls: Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel
 Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super
 Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad,
 UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack, French Slap Bass, French Drive Bass, Disco Pluck
-Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead and French Glide Lead. The French Touch
-presets are the Snarl translation of [docs/french_touch_reference.md](docs/french_touch_reference.md). Choosing one
+Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead, French Glide Lead, Sync Lead,
+Mirror Pad, Quantize Pluck, FM Bell, Noise Wash and Sync Funk Bass. The French Touch
+presets are the Snarl translation of [docs/french_touch_reference.md](docs/french_touch_reference.md); the Future
+Funk / city pop production notes and tracklist anchor are in
+[docs/future_funk_reference.md](docs/future_funk_reference.md), mapped onto the existing presets. Choosing one
 writes its values into the other controls, so the knobs show and edit the loaded sound from there; loading a state
 keeps the stored values instead of reapplying the preset.
 
@@ -163,13 +170,22 @@ chord.
 | 2 | Decay | 5 ms – 4 s | 400 ms |
 | 2 | Sustain | 0 – 100 % | 55 % |
 | 2 | Release | 10 ms – 5 s | 250 ms |
-| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad, UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack, French Slap Bass, French Drive Bass, Disco Pluck Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead, French Glide Lead | Init |
+| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad, UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack, French Slap Bass, French Drive Bass, Disco Pluck Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead, French Glide Lead, Sync Lead, Mirror Pad, Quantize Pluck, FM Bell, Noise Wash, Sync Funk Bass | Init |
 | 3 | Shape | Soft, Fold, Hard | Soft |
 | 3 | Glue | 0 – 100 % | 0 % |
 | 3 | Presence | 0 – 100 % | 0 % |
 | 3 | Chorus | 0 – 100 % | 0 % |
 | 3 | Chord | Off, Octave, Fifth, Major, Minor, Sus2, Min7, Maj7 | Off |
 | 3 | Sub Root | −24 – +24 st | 0 st |
+| 3 | Warp | Off, Sync, Bend +, Bend −, Mirror, Quantize, FM, AM, 4 Saw, Peak | Off |
+| 4 | Warp Amt | 0 – 100 % | 0 % |
+| 4 | Sub Shape | Sine, Tri, Square, Saw | Sine |
+| 4 | Noise Type | White, Pink, Brown, Blue, Crush | White |
+| 4 | Noise Level | 0 – 100 % | 0 % |
+| 4 | Noise Pitch | 100 Hz – 16 kHz | 16 kHz |
+| 4 | Noise Width | 0 – 100 % | 0 % |
+| 4 | Osc Oct | −2 – +2 oct | 0 |
+| 4 | Osc Fine | −100 – +100 ct | 0 |
 
 ### LowEnd — instrument, one voice, four parameter pages
 
