@@ -134,9 +134,11 @@ No delay or reverb: pair it with Rumble.
 Page 3 holds the preset selector and the FX/chord controls: Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel
 Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super
 Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad,
-UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ and Saw Stack. Choosing one writes its values into the other
-controls, so the knobs show and edit the loaded sound from there; loading a state keeps the stored values instead
-of reapplying the preset.
+UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack, French Slap Bass, French Drive Bass, Disco Pluck
+Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead and French Glide Lead. The French Touch
+presets are the Snarl translation of [docs/french_touch_reference.md](docs/french_touch_reference.md). Choosing one
+writes its values into the other controls, so the knobs show and edit the loaded sound from there; loading a state
+keeps the stored values instead of reapplying the preset.
 
 For a wub, start on Growl or Formant with Drive high and Shape on Fold, Cutoff low, LFO Rate at 1/8 or 1/16, LFO
 Depth around 60–80%, Glue around 50–75% and Presence around 50–80%. For a pluck or stab, use Saw or Sync, a
@@ -161,7 +163,7 @@ chord.
 | 2 | Decay | 5 ms – 4 s | 400 ms |
 | 2 | Sustain | 0 – 100 % | 55 % |
 | 2 | Release | 10 ms – 5 s | 250 ms |
-| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad, UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack | Init |
+| 3 | Preset | Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super Lead, Electro Lead, Rave Stab, Electro Stab, Hoover, Siren, Bass House Bark, House Stab, Future Chords, Minor Pad, UKG Pluck, Future Funk Lead, Synth Brass, Chord Organ, Saw Stack, French Slap Bass, French Drive Bass, Disco Pluck Seq, Disco Brass Stab, Juno Strings, Nu-Disco Pad, DX EP Keys, Talkbox Lead, French Glide Lead | Init |
 | 3 | Shape | Soft, Fold, Hard | Soft |
 | 3 | Glue | 0 – 100 % | 0 % |
 | 3 | Presence | 0 – 100 % | 0 % |

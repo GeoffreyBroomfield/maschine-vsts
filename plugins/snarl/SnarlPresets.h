@@ -12,14 +12,15 @@ struct Preset
     Settings settings;
 };
 
-inline constexpr int kPresetCount = 30;
+inline constexpr int kPresetCount = 39;
 
 inline const char *const kPresetNames[kPresetCount] = {
     "Init",       "Wub 1/8",     "Wub 1/16",  "Dub Scream", "Optimus",     "Vowel Bass", "Vowel Lead",
     "Reese",      "Dirty Reese", "Fold Bass", "Bass House", "Donk Bass",   "Acid Pulse", "Saw Pluck",
     "Sync Pluck", "Super Lead",  "Electro Lead", "Rave Stab", "Electro Stab", "Hoover", "Siren",
     "Bass House Bark", "House Stab", "Future Chords", "Minor Pad", "UKG Pluck", "Future Funk Lead",
-    "Synth Brass", "Chord Organ", "Saw Stack",
+    "Synth Brass", "Chord Organ", "Saw Stack", "French Slap Bass", "French Drive Bass", "Disco Pluck Seq",
+    "Disco Brass Stab", "Juno Strings", "Nu-Disco Pad", "DX EP Keys", "Talkbox Lead", "French Glide Lead",
 };
 
 inline const std::array<Preset, kPresetCount> kPresets = {{
@@ -83,6 +84,24 @@ inline const std::array<Preset, kPresetCount> kPresets = {{
                              0.001f, 0.300f, 0.55f, 0.25f, 0.f, 0.30f, 0.45f, 0.38f, 3.f}},
     {"Saw Stack", Settings{3.f, 0.95f, 13000.f, 0.10f, 0.45f, 0.95f, 0.00f, 0.74f, 3.f, 0.10f, 1.f, 0.25f,
                            0.004f, 0.550f, 0.80f, 0.45f, 0.f, 0.42f, 0.42f, 0.52f, 1.f}},
+    {"French Slap Bass", Settings{3.f, 0.30f, 1500.f, 0.22f, 0.55f, 0.28f, 0.60f, 0.80f, 3.f, 0.00f, 0.f,
+                                  0.58f, 0.002f, 0.240f, 0.18f, 0.10f, 2.f, 0.35f, 0.18f, 0.05f, 0.f, 0.f}},
+    {"French Drive Bass", Settings{1.f, 0.68f, 2100.f, 0.34f, 0.78f, 0.22f, 0.42f, 0.78f, 2.f, 0.10f, 0.f,
+                                   0.42f, 0.002f, 0.320f, 0.42f, 0.14f, 2.f, 0.52f, 0.42f, 0.06f, 0.f, 0.f}},
+    {"Disco Pluck Seq", Settings{3.f, 0.42f, 3600.f, 0.30f, 0.36f, 0.42f, 0.25f, 0.78f, 5.f, 0.18f, 1.f,
+                                 0.55f, 0.001f, 0.130f, 0.00f, 0.07f, 0.f, 0.34f, 0.22f, 0.12f, 0.f, 0.f}},
+    {"Disco Brass Stab", Settings{3.f, 0.38f, 5200.f, 0.18f, 0.28f, 0.78f, 0.12f, 0.78f, 2.f, 0.08f, 0.f,
+                                  0.46f, 0.012f, 0.340f, 0.62f, 0.22f, 0.f, 0.44f, 0.26f, 0.62f, 3.f, 0.f}},
+    {"Juno Strings", Settings{3.f, 0.72f, 4800.f, 0.10f, 0.10f, 0.90f, 0.04f, 0.74f, 1.f, 0.10f, 0.f,
+                              0.12f, 0.380f, 0.800f, 0.82f, 0.90f, 0.f, 0.36f, 0.12f, 0.88f, 0.f, 0.f}},
+    {"Nu-Disco Pad", Settings{1.f, 0.42f, 3000.f, 0.14f, 0.12f, 0.94f, 0.00f, 0.72f, 0.f, 0.16f, 0.f,
+                              0.06f, 0.850f, 1.400f, 0.86f, 1.60f, 0.f, 0.32f, 0.08f, 0.92f, 0.f, 0.f}},
+    {"DX EP Keys", Settings{2.f, 0.60f, 6200.f, 0.08f, 0.18f, 0.18f, 0.00f, 0.78f, 2.f, 0.10f, 0.f,
+                            0.58f, 0.002f, 0.720f, 0.24f, 0.62f, 0.f, 0.30f, 0.34f, 0.30f, 0.f, 0.f}},
+    {"Talkbox Lead", Settings{4.f, 0.48f, 7200.f, 0.30f, 0.36f, 0.24f, 0.04f, 0.76f, 4.f, 0.30f, 0.f,
+                              0.18f, 0.006f, 0.400f, 0.78f, 0.28f, 0.f, 0.46f, 0.40f, 0.22f, 0.f, 0.f}},
+    {"French Glide Lead", Settings{3.f, 0.52f, 9500.f, 0.18f, 0.40f, 0.64f, 0.00f, 0.75f, 4.f, 0.16f, 1.f,
+                                   0.30f, 0.003f, 0.340f, 0.74f, 0.30f, 0.f, 0.46f, 0.32f, 0.20f, 0.f, 0.f}},
 }};
 
 } // namespace snarl
