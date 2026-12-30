@@ -392,6 +392,13 @@ uv run python tools/export_maschine_chords.py --out user_chords --upload
 The generator reads `plugins/soulchords/SoulChordsData.h`; `--start-index` changes the numbering, and `--host` /
 `--remote-dir` change the upload destination. Restart or reload Maschine if it does not pick the files up live.
 
+`--progressions` instead writes four curated 12-pad sets (`Neo Prog`, `RnB Prog`, `JPop Prog`, `Dark Prog`). Each set
+is three four-chord progressions: pads 1-4, 5-8 and 9-12:
+
+```
+uv run python tools/export_maschine_chords.py --progressions --out user_chords --upload
+```
+
 ## Install on the unit
 
 Copy each `.vst3` directory to `/run/media/mmcblk0p1/Native Instruments/VST/` on the unit, switch **Custom VSTs**
