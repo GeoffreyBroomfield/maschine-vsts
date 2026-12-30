@@ -43,6 +43,7 @@ struct Settings
     float presence = 0.f; // 2.4 kHz peaking EQ
     float chorus = 0.f;
     float chord = 0.f;    // 0 off, 1 octave, 2 fifth, 3 major, 4 minor, 5 sus2, 6 min7, 7 maj7
+    float subRoot = 0.f;
 };
 
 class Engine
@@ -136,6 +137,7 @@ private:
     lab::dsp::Smoother glue_;
     lab::dsp::Smoother presence_;
     lab::dsp::Smoother chorus_;
+    lab::dsp::Smoother subRoot_;
 
     Biquad presenceL_;
     Biquad presenceR_;
@@ -162,6 +164,8 @@ private:
     float lastPresence_ = 0.f;
     float lastChorus_ = 0.f;
     float lastPresenceGainDb_ = -100.f;
+    float lastSubRoot_ = 0.f;
+    float lastSubRatio_ = 1.f;
     float lastMorphMod_ = 0.35f;
     float lastCutoffModOctaves_ = 11.77f;
     float lastSideGain_ = 0.f;

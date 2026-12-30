@@ -17,6 +17,7 @@ enum Param : Steinberg::Vst::ParamID {
     kWidth,
     kAttack,
     kLevel,
+    kSubRoot,
     kNumParams
 };
 
@@ -32,6 +33,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Width"), STR16("Width"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.50},
     {STR16("Attack"), STR16("Attack"), STR16(""), Scale::Exponential, Display::Time, 0.001, 0.25, 0.002},
     {STR16("Level"), STR16("Level"), STR16("dB"), Scale::Squared, Display::Decibels, 0.0, 1.0, 0.78},
+    {STR16("Sub Root"), STR16("Sub Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
 }};
 
 } // namespace darkpluck

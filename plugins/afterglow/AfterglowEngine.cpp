@@ -87,10 +87,10 @@ float sineWave(float phase)
     return std::sin(2.f * lab::dsp::kPi * phase);
 }
 
-float secondOscillatorHz(int wave, float hz, float detuneRatio)
+float secondOscillatorHz(int wave, float hz, float detuneRatio, float subRatio)
 {
     if (isSubWave(wave))
-        return hz * 0.5f;
+        return hz * 0.5f * subRatio;
     if (isOctaveWave(wave))
         return hz * 2.f;
     return hz * detuneRatio;
@@ -184,7 +184,7 @@ void Engine::prepare(double sampleRate)
     for (lab::dsp::Smoother *smoother :
          {&cutoffOctaves_, &movement_, &detune_, &chorus_, &level_, &drive_, &drift_, &resonance_,
           &highpassOctaves_, &tilt_, &crush_, &spread_, &rate_, &filterEg_, &keytrack_, &velSens_, &ageDrop_,
-          &subTrim_})
+          &subTrim_, &subRoot_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     const size_t chorusDelay = static_cast<size_t>(0.045f * sampleRate_);
@@ -248,6 +248,9 @@ void Engine::reset()
     driveActive_ = false;
     crushActive_ = false;
     crushHoldSamples_ = 1.f;
+    lastSubRoot_ = std::clamp(settings_.subRoot, -24.f, 24.f);
+    lastSubRootRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    subRoot_.reset(lastSubRoot_);
     crushLevels_ = 32768.f;
     lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, static_cast<int>(kWaveCount) - 1);
     previousWave_ = lastWave_;
@@ -291,6 +294,7 @@ void Engine::updateControl(bool snap)
     const float velSensTarget = std::clamp(settings_.velocitySensitivity, 0.f, 1.f);
     const float ageDropTarget = std::clamp(settings_.ageDrop, 0.f, 1.f);
     const float subTrimTarget = std::clamp(settings_.subTrim, 0.f, 1.f);
+    const float subRootTarget = std::clamp(settings_.subRoot, -24.f, 24.f);
 
     const int waveTarget = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, static_cast<int>(kWaveCount) - 1);
     if (waveTarget != lastWave_) {
@@ -326,6 +330,7 @@ void Engine::updateControl(bool snap)
         velSens_.reset(velSensTarget);
         ageDrop_.reset(ageDropTarget);
         subTrim_.reset(subTrimTarget);
+        subRoot_.reset(subRootTarget);
     }
     lastCutoffOctaves_ = cutoffOctaves_.next(cutoffTarget);
     lastMovement_ = movement_.next(movementTarget);
@@ -345,6 +350,8 @@ void Engine::updateControl(bool snap)
     lastVelSens_ = velSens_.next(velSensTarget);
     lastAgeDrop_ = ageDrop_.next(ageDropTarget);
     lastSubTrim_ = subTrim_.next(subTrimTarget);
+    lastSubRoot_ = subRoot_.next(subRootTarget);
+    lastSubRootRatio_ = std::exp2(lastSubRoot_ / 12.f);
 
     const float controlSeconds = 1.f / controlRate_;
     lfoPhase_ += 2.f * lab::dsp::kPi * lastRate_ * controlSeconds;
@@ -404,7 +411,8 @@ void Engine::updateControl(bool snap)
         const float ageCents = -kAgePitchCents * ageAmount;
         const float hz = lab::dsp::noteToHz(voice.currentPitch + (driftCents + ageCents) / 100.f);
         voice.inc1 = std::min(hz / detuneRatio / sampleRate_, 0.24f);
-        voice.inc2 = std::min(secondOscillatorHz(lastWave_, hz, detuneRatio) / sampleRate_, 0.24f);
+        voice.inc2 =
+            std::min(secondOscillatorHz(lastWave_, hz, detuneRatio, lastSubRootRatio_) / sampleRate_, 0.24f);
         if (snap)
             voice.previousInc2 = voice.inc2;
 
@@ -498,10 +506,11 @@ void Engine::startVoice(int slot, int pitch, int noteId, float velocity, uint64_
     const float detuneRatio = std::exp2(kMaxDetuneCents * lastDetune_ / 1200.f);
     const float hz = lab::dsp::noteToHz(voice.currentPitch);
     voice.inc1 = std::min(hz / detuneRatio / sampleRate_, 0.24f);
-    voice.inc2 = std::min(secondOscillatorHz(lastWave_, hz, detuneRatio) / sampleRate_, 0.24f);
+    voice.inc2 =
+        std::min(secondOscillatorHz(lastWave_, hz, detuneRatio, lastSubRootRatio_) / sampleRate_, 0.24f);
     voice.previousInc2 =
         waveBlend_ > 0.f
-            ? std::min(secondOscillatorHz(previousWave_, hz, detuneRatio) / sampleRate_, 0.24f)
+            ? std::min(secondOscillatorHz(previousWave_, hz, detuneRatio, lastSubRootRatio_) / sampleRate_, 0.24f)
             : voice.inc2;
 
     const float resonance = std::clamp(lastResonance_ * kMaxResonance, 0.f, kMaxResonance);

@@ -6,6 +6,7 @@
 
 #include "AfterglowEngine.h"
 #include "AfterglowWaves.h"
+#include "DarkPluckEngine.h"
 #include "LowEndEngine.h"
 #include "SnarlEngine.h"
 #include "SnarlPresets.h"
@@ -676,7 +677,138 @@ void testSnarl()
         CHECK(s.presence >= 0.f && s.presence <= 1.f);
         CHECK(s.chorus >= 0.f && s.chorus <= 1.f);
         CHECK(s.chord >= 0.f && s.chord <= 7.f);
+        CHECK(s.subRoot >= -24.f && s.subRoot <= 24.f);
     }
+}
+
+void testSubRootTuning()
+{
+    auto renderLowEnd = [](const lowend::Settings &settings) {
+        lowend::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        std::vector<float> left(12000, 0.f);
+        std::vector<float> right(12000, 0.f);
+        engine.noteOn(36, -1, 0.9f);
+        for (int done = 0; done < 12000;) {
+            const int count = std::min(12000 - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    lowend::Settings lowEnd;
+    lowEnd.sub = 1.f;
+    lowEnd.sub2 = 0.f;
+    lowend::Settings lowEndOff = lowEnd;
+    lowEndOff.sub = 0.f;
+    lowend::Settings lowEndUp = lowEnd;
+    lowEndUp.subRoot = 12.f;
+    lowend::Settings lowEndOffUp = lowEndOff;
+    lowEndOffUp.subRoot = -12.f;
+    CHECK(renderLowEnd(lowEnd) != renderLowEnd(lowEndUp));
+    CHECK(renderLowEnd(lowEndOff) == renderLowEnd(lowEndOffUp));
+
+    lowEnd.sub = 0.f;
+    lowEnd.sub2 = 1.f;
+    lowEndUp = lowEnd;
+    lowEndUp.sub2Root = 12.f;
+    lowEndOff = lowEnd;
+    lowEndOff.sub2 = 0.f;
+    lowEndOffUp = lowEndOff;
+    lowEndOffUp.sub2Root = -12.f;
+    CHECK(renderLowEnd(lowEnd) != renderLowEnd(lowEndUp));
+    CHECK(renderLowEnd(lowEndOff) == renderLowEnd(lowEndOffUp));
+
+    auto renderDarkPluck = [](const darkpluck::Settings &settings) {
+        darkpluck::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        std::vector<float> left(4096, 0.f);
+        std::vector<float> right(4096, 0.f);
+        engine.noteOn(48, 1, 0.9f);
+        for (int done = 0; done < 4096;) {
+            const int count = std::min(4096 - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    darkpluck::Settings dark;
+    dark.sub = 1.f;
+    darkpluck::Settings darkUp = dark;
+    darkUp.subRoot = 12.f;
+    darkpluck::Settings darkOff = dark;
+    darkOff.sub = 0.f;
+    darkpluck::Settings darkOffUp = darkOff;
+    darkOffUp.subRoot = -12.f;
+    CHECK(renderDarkPluck(dark) != renderDarkPluck(darkUp));
+    CHECK(renderDarkPluck(darkOff) == renderDarkPluck(darkOffUp));
+
+    auto renderSnarl = [](const snarl::Settings &settings) {
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        std::vector<float> left(4096, 0.f);
+        std::vector<float> right(4096, 0.f);
+        engine.noteOn(48, 1, 0.9f);
+        for (int done = 0; done < 4096;) {
+            const int count = std::min(4096 - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    snarl::Settings snarl;
+    snarl.wave = 0.f;
+    snarl.morph = 0.f;
+    snarl.cutoffHz = 8000.f;
+    snarl.sub = 1.f;
+    snarl.attackSeconds = 0.001f;
+    snarl.decaySeconds = 0.1f;
+    snarl.sustain = 0.8f;
+    snarl.releaseSeconds = 0.1f;
+    snarl::Settings snarlUp = snarl;
+    snarlUp.subRoot = 12.f;
+    snarl::Settings snarlOff = snarl;
+    snarlOff.sub = 0.f;
+    snarl::Settings snarlOffUp = snarlOff;
+    snarlOffUp.subRoot = -12.f;
+    CHECK(renderSnarl(snarl) != renderSnarl(snarlUp));
+    CHECK(renderSnarl(snarlOff) == renderSnarl(snarlOffUp));
+
+    auto renderAfterglow = [](const afterglow::Settings &settings) {
+        afterglow::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(settings);
+        engine.beginBlock();
+        std::vector<float> left(4096, 0.f);
+        std::vector<float> right(4096, 0.f);
+        engine.noteOn(60, 1, 0.9f);
+        for (int done = 0; done < 4096;) {
+            const int count = std::min(4096 - done, 512);
+            engine.render(left.data() + done, right.data() + done, count);
+            done += count;
+        }
+        return left;
+    };
+
+    afterglow::Settings glow;
+    glow.wave = static_cast<float>(afterglow::kSineSub);
+    glow.attackSeconds = 0.01f;
+    glow.releaseSeconds = 0.1f;
+    glow.chorus = 0.f;
+    afterglow::Settings glowUp = glow;
+    glowUp.subRoot = 12.f;
+    CHECK(renderAfterglow(glow) != renderAfterglow(glowUp));
+    afterglow::Settings glowPlain = glow;
+    glowPlain.wave = static_cast<float>(afterglow::kSineSine);
+    afterglow::Settings glowPlainUp = glowPlain;
+    glowPlainUp.subRoot = 12.f;
+    CHECK(renderAfterglow(glowPlain) == renderAfterglow(glowPlainUp));
 }
 
 } // namespace
@@ -698,6 +830,7 @@ int main()
     testAfterglowWaves();
     testAfterglowVoiceSteal();
     testSnarl();
+    testSubRootTuning();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;
 }

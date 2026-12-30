@@ -22,6 +22,7 @@ struct Settings
     float width = 0.50f;
     float attackSeconds = 0.002f;
     float level = 0.78f;
+    float subRoot = 0.f;
 };
 
 class Engine
@@ -73,6 +74,7 @@ private:
     lab::dsp::Smoother sub_;
     lab::dsp::Smoother width_;
     lab::dsp::Smoother level_;
+    lab::dsp::Smoother subRoot_;
 
     float lastToneOctaves_ = 11.f;
     float lastMod_ = 0.35f;
@@ -80,6 +82,8 @@ private:
     float lastSub_ = 0.20f;
     float lastWidth_ = 0.50f;
     float lastLevel_ = 0.78f;
+    float lastSubRoot_ = 0.f;
+    float lastSubRatio_ = 1.f;
 
     std::array<Voice, kNumVoices> voices_;
     lab::dsp::LadderFilter<float> filterLeft_;

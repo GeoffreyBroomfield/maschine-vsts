@@ -35,6 +35,7 @@ enum Param : Steinberg::Vst::ParamID {
     kPresence,
     kChorus,
     kChord,
+    kSubRoot,
     kNumParams
 };
 
@@ -83,6 +84,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Chorus"), STR16("Chorus"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Chord"), STR16("Chord"), STR16(""), Scale::Linear, Display::Choice, 0.0,
      static_cast<double>(kChordCount - 1), 0.0, kChordLabels, kChordCount},
+    {STR16("Sub Root"), STR16("Sub Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
 }};
 
 } // namespace snarl

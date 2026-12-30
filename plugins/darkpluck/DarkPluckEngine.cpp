@@ -25,7 +25,7 @@ void Engine::prepare(double sampleRate)
     controlRate_ = sampleRate_ / kControlSamples;
     tailFrames_ = static_cast<int>(0.35f * sampleRate_);
 
-    for (lab::dsp::Smoother *smoother : {&toneOctaves_, &mod_, &drive_, &sub_, &width_, &level_})
+    for (lab::dsp::Smoother *smoother : {&toneOctaves_, &mod_, &drive_, &sub_, &width_, &level_, &subRoot_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     for (Voice &voice : voices_)
@@ -52,6 +52,9 @@ void Engine::reset()
     envelope_.decay = lab::dsp::Adsr::fallCoef(0.35f, sampleRate_);
     envelope_.sustain = 0.f;
     envelope_.release = lab::dsp::Adsr::fallCoef(0.18f, sampleRate_);
+    lastSubRoot_ = std::clamp(settings_.subRoot, -24.f, 24.f);
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    subRoot_.reset(lastSubRoot_);
 }
 
 void Engine::setSettings(const Settings &settings)
@@ -71,6 +74,7 @@ void Engine::updateControl(bool snap)
         sub_.reset(settings_.sub);
         width_.reset(settings_.width);
         level_.reset(settings_.level);
+        subRoot_.reset(std::clamp(settings_.subRoot, -24.f, 24.f));
     }
     lastToneOctaves_ = toneOctaves_.next(toneTarget);
     lastMod_ = mod_.next(settings_.mod);
@@ -78,6 +82,8 @@ void Engine::updateControl(bool snap)
     lastSub_ = sub_.next(settings_.sub);
     lastWidth_ = width_.next(settings_.width);
     lastLevel_ = level_.next(settings_.level);
+    lastSubRoot_ = subRoot_.next(std::clamp(settings_.subRoot, -24.f, 24.f));
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
 
     for (int i = 0; i < kNumVoices; ++i) {
         Voice &voice = voices_[i];
@@ -202,7 +208,7 @@ bool Engine::render(float *left, float *right, int frames)
                 voice.modPhase += voice.inc * 2.f;
                 if (voice.modPhase >= kTwoPi)
                     voice.modPhase -= kTwoPi;
-                voice.subPhase += voice.inc * 0.5f;
+                voice.subPhase += voice.inc * 0.5f * lastSubRatio_;
                 if (voice.subPhase >= kTwoPi)
                     voice.subPhase -= kTwoPi;
 

@@ -54,7 +54,8 @@ void Engine::prepare(double sampleRate)
     pitchDecay_ = std::exp(-1.f / (0.028f * sampleRate_));
 
     for (lab::dsp::Smoother *smoother : {&cutoffOctaves_, &drive_, &sub_, &harmonics_, &sub2_, &click_, &level_,
-                                          &filterEg_, &resonance_, &modeMod_, &formant_, &fold_, &subSplit_})
+                                          &filterEg_, &resonance_, &modeMod_, &formant_, &fold_, &subSplit_,
+                                          &subRoot_, &sub2Root_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     reset();
@@ -90,6 +91,12 @@ void Engine::reset()
     idleFrames_ = 0;
     framesToControl_ = 0;
     sleeping_ = true;
+    lastSubRoot_ = std::clamp(settings_.subRoot, -24.f, 24.f);
+    lastSub2Root_ = std::clamp(settings_.sub2Root, -24.f, 24.f);
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    lastSub2Ratio_ = std::exp2(lastSub2Root_ / 12.f);
+    subRoot_.reset(lastSubRoot_);
+    sub2Root_.reset(lastSub2Root_);
 }
 
 void Engine::setSettings(const Settings &settings)
@@ -120,6 +127,8 @@ void Engine::updateControl(bool snap)
         formant_.reset(settings_.formant);
         fold_.reset(settings_.fold);
         subSplit_.reset(settings_.subSplit);
+        subRoot_.reset(std::clamp(settings_.subRoot, -24.f, 24.f));
+        sub2Root_.reset(std::clamp(settings_.sub2Root, -24.f, 24.f));
     }
     lastCutoffOctaves_ = cutoffOctaves_.next(cutoffTarget);
     lastDrive_ = drive_.next(settings_.drive);
@@ -134,6 +143,10 @@ void Engine::updateControl(bool snap)
     lastFormant_ = formant_.next(settings_.formant);
     lastFold_ = fold_.next(settings_.fold);
     lastSubSplit_ = subSplit_.next(settings_.subSplit);
+    lastSubRoot_ = subRoot_.next(std::clamp(settings_.subRoot, -24.f, 24.f));
+    lastSub2Root_ = sub2Root_.next(std::clamp(settings_.sub2Root, -24.f, 24.f));
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    lastSub2Ratio_ = std::exp2(lastSub2Root_ / 12.f);
 
     // Growl's sweep: Mode Mod sets the rate over the control-rate steps.
     const float growlRate = kGrowlLfoMinHz + (kGrowlLfoMaxHz - kGrowlLfoMinHz) * lastModeMod_;
@@ -378,10 +391,10 @@ bool Engine::render(float *left, float *right, int frames)
                 raw += sawHigh_.next(incHigh) * lastHarmonics_ * 0.46f;
             }
 
-            subPhase_ += centerInc;
+            subPhase_ += std::min(centerInc * lastSubRatio_, 0.24f);
             if (subPhase_ >= 1.f)
                 subPhase_ -= 1.f;
-            sub2Phase_ += centerInc * 0.5f;
+            sub2Phase_ += std::min(centerInc * 0.5f * lastSub2Ratio_, 0.24f);
             if (sub2Phase_ >= 1.f)
                 sub2Phase_ -= 1.f;
             if (!isGrowl) {

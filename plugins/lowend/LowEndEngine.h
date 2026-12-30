@@ -43,6 +43,8 @@ struct Settings
     float formant = 0.f;    // Donk: overbite octave; Growl: FM ratio and vowel centre
     float fold = 0.f;       // Donk: resonant peak ring; Growl: wavefold and notch mix
     float subSplit = 1.f;   // Growl: clean sub anchor under the filtered voice
+    float subRoot = 0.f;
+    float sub2Root = 0.f;
 };
 
 class Engine
@@ -145,6 +147,8 @@ private:
     lab::dsp::Smoother formant_;
     lab::dsp::Smoother fold_;
     lab::dsp::Smoother subSplit_;
+    lab::dsp::Smoother subRoot_;
+    lab::dsp::Smoother sub2Root_;
 
     float lastCutoffOctaves_ = 9.f;
     float lastDrive_ = 0.35f;
@@ -159,6 +163,10 @@ private:
     float lastFormant_ = 0.f;
     float lastFold_ = 0.f;
     float lastSubSplit_ = 1.f;
+    float lastSubRoot_ = 0.f;
+    float lastSub2Root_ = 0.f;
+    float lastSubRatio_ = 1.f;
+    float lastSub2Ratio_ = 1.f;
 
     lab::dsp::Saw sawA_;
     lab::dsp::Saw sawB_;

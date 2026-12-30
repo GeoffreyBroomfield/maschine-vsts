@@ -36,6 +36,7 @@ enum Param : Steinberg::Vst::ParamID {
     kGlide,
     kAgeDrop,
     kSubTrim,
+    kSubRoot,
     kNumParams
 };
 
@@ -73,6 +74,7 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Glide"), STR16("Glide"), STR16(""), Scale::Linear, Display::Milliseconds, 0.0, 400.0, 0.0},
     {STR16("Age / Drop"), STR16("Age"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Sub Trim"), STR16("Sub Trim"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.5},
+    {STR16("Sub Root"), STR16("Sub Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
 }};
 
 } // namespace afterglow

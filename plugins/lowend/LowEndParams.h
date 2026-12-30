@@ -37,6 +37,8 @@ enum Param : Steinberg::Vst::ParamID {
     kFormant,   // Donk: overbite octave (+12 to +24 st); Growl: FM ratio and vowel centre
     kFold,      // Donk: resonant peak ring; Growl: wavefold and notch mix
     kSubSplit,  // Growl: clean sub anchor under the filtered voice
+    kSubRoot,
+    kSub2Root,
     kNumParams
 };
 
@@ -70,6 +72,8 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Formant"), STR16("Formant"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Fold"), STR16("Fold"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Sub Split"), STR16("Sub Split"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 1.0},
+    {STR16("Sub Root"), STR16("Sub Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
+    {STR16("Sub 2 Root"), STR16("Sub 2 Root"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0},
 }};
 
 } // namespace lowend

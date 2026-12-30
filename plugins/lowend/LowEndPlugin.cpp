@@ -99,6 +99,8 @@ public:
         settings.formant = static_cast<float>(plain(kFormant));
         settings.fold = static_cast<float>(plain(kFold));
         settings.subSplit = static_cast<float>(plain(kSubSplit));
+        settings.subRoot = static_cast<float>(plain(kSubRoot));
+        settings.sub2Root = static_cast<float>(plain(kSub2Root));
         engine_.setSettings(settings);
 
         float *left = data.outputs[0].channelBuffers32[0];

@@ -99,6 +99,7 @@ public:
         settings.glideSeconds = static_cast<float>(plain(kGlide) / 1000.0);
         settings.ageDrop = static_cast<float>(plain(kAgeDrop));
         settings.subTrim = static_cast<float>(plain(kSubTrim));
+        settings.subRoot = static_cast<float>(plain(kSubRoot));
         engine_.setSettings(settings);
         engine_.beginBlock();
 

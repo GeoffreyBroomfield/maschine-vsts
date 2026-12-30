@@ -28,14 +28,14 @@ Afterglow page 2:
 
 ## The plug-ins
 
-### Afterglow — instrument, 6 voices
+### Afterglow — instrument, 6 voices, four parameter pages
 
 A two-oscillator pad. Each voice passes a high-pass, an optional drive stage and its own ladder filter; a slow LFO
 sweeps the cutoff when Movement is up, the two oscillators are detuned, and a chorus sits across the output. The
 Wave selector picks the pair of waves. Page 2 adds the seedy/tape controls; page 3 adds the filter envelope, glide
-and expression controls. No reverb or noise layer: pair it with Rumble for space and LowEnd for sub. The new
-controls were appended as parameter ids 8–23, so an older project or preset loads with the original eight values
-and the new controls at their defaults.
+and expression controls; page 4 adds Sub Root. No reverb or noise layer: pair it with Rumble for space and LowEnd
+for sub. The new controls were appended as parameter ids 8–24, so an older project or preset loads with the
+original eight values and the new controls at their defaults.
 
 | Page | Parameter | Range | Default |
 | --- | --- | --- | --- |
@@ -63,8 +63,12 @@ and the new controls at their defaults.
 | 3 | Glide | 0 – 400 ms | 0 ms |
 | 3 | Age / Drop | 0 – 100 % | 0 % |
 | 3 | Sub Trim | 0 – 100 % | 50 % |
+| 4 | Sub Root | −24 – +24 st | 0 st |
 
-`Sub Trim` only changes the oscillator mix on the four sub waves (Saw+Sub, Sqr+Sub, Tri+Sub and Sine+Sub). On the other pairs it's neutral. The two `+Oct` pairs put the second oscillator an octave above the first.
+`Sub Trim` only changes the oscillator mix on the four sub waves (Saw+Sub, Sqr+Sub, Tri+Sub and Sine+Sub). `Sub Root`
+offsets that sub oscillator in semitones without moving the main oscillator (0 st keeps the original octave-down
+sub). Both are neutral on the other wave pairs. The two `+Oct` pairs put the second oscillator an octave above the
+first.
 
 ### SoulChords — instrument, 16 voices
 
@@ -89,9 +93,10 @@ are shifted up an octave into that range.
 ### DarkPluck — instrument, 8 voices
 
 A two-operator FM pluck and bell: a sine modulator at twice the carrier frequency, with Mod as the modulation
-index, plus a sine sub an octave down. Drive saturates the mix before the ladder low-pass (Tone), Width spreads
-the voices across the stereo field, and a soft clip catches the output. The envelope is a fast attack and a
-decaying tail.
+index, plus a sine sub an octave down. Sub Root offsets the sub by −24 to +24 semitones while it keeps tracking
+the played note; 0 st is the original octave-down sub. Drive saturates the mix before the ladder low-pass (Tone),
+Width spreads the voices across the stereo field, and a soft clip catches the output. The envelope is a fast
+attack and a decaying tail.
 
 | Parameter | Range | Default |
 | --- | --- | --- |
@@ -103,6 +108,7 @@ decaying tail.
 | Width | 0 – 100 % | 50 % |
 | Attack | 1 – 250 ms | 2 ms |
 | Level | 0 – 1 gain, shown in dB | 0.78 |
+| Sub Root | −24 – +24 st | 0 st |
 
 ### Snarl — instrument, 8 voices, three parameter pages
 
@@ -113,11 +119,12 @@ and Formant are the talking-bass end; Pulse, Sync, Saw and Fold cover electro st
 Basic is the plain shapes.
 
 Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
-Sub adds a clean sine an octave below the note after the filter. Drive saturates after the filter, so the bite
-stays when the cutoff is low. Shape picks the drive curve: Soft is the original tanh, Fold is a wavefolder for the
-growl/bark end, and Hard is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and 2.5 kHz crossovers)
-that lifts quiet harmonics and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark band, and Chorus
-is a short stereo chorus for width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is
+Sub adds a clean sine an octave below the note after the filter, and Sub Root offsets it by −24 to +24 semitones
+while it keeps tracking the played note (0 st is the original octave-down sub). Drive saturates after the filter,
+so the bite stays when the cutoff is low. Shape picks the drive curve: Soft is the original tanh, Fold is a
+wavefolder for the growl/bark end, and Hard is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and
+2.5 kHz crossovers) that lifts quiet harmonics and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark
+band, and Chorus is a short stereo chorus for width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is
 fully bypassed at 14 kHz, so wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32,
 with triplets) and moves Morph and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives
 the amplifier and, through Filter EG, the cutoff (±4 octaves). Chord maps a single note to Off, Octave, Fifth,
@@ -160,15 +167,17 @@ chord.
 | 3 | Presence | 0 – 100 % | 0 % |
 | 3 | Chorus | 0 – 100 % | 0 % |
 | 3 | Chord | Off, Octave, Fifth, Major, Minor, Sus2, Min7, Maj7 | Off |
+| 3 | Sub Root | −24 – +24 st | 0 st |
 
-### LowEnd — instrument, one voice, three parameter pages
+### LowEnd — instrument, one voice, four parameter pages
 
 A monophonic bass engine in five modes: Tech Bass (two saws and a quiet octave), 808 (a sine body with
 harmonics and a pitch drop on every note), Reese (detuned saw pair and an octave), Donk (a sine body with a
 triangle overbite, a pitch snap on the transient and a cutoff that tracks the keyboard) and Growl (a tight saw
 pair pushing an FM carrier, a sweep LFO on the cutoff and a clean sub anchor under the filter). Two sine subs —
-Sub at the note's pitch, Sub 2 an octave below — add the low end, Click is a short noise transient into the drive
-stage, and a ladder filter with drive and output soft clip finishes the voice. One voice, no polyphony control: a
+Sub at the note's pitch, Sub 2 an octave below — add the low end; Sub Root and Sub 2 Root offset each sub by −24
+to +24 semitones while they keep tracking the played note (0 st is the original interval). Click is a short noise
+transient into the drive stage, and a ladder filter with drive and output soft clip finishes the voice. One voice, no polyphony control: a
 new note retriggers it and cuts the previous note — envelope, filter and oscillators restart behind a
 two-millisecond fade, like a sampler's "Cut itself" option. The output is the same on both channels.
 
@@ -209,6 +218,8 @@ scale the two envelopes by velocity. Pitch EG is in semitones (±24).
 | 3 | Formant | 0 – 100 % | 0 % |
 | 3 | Fold | 0 – 100 % | 0 % |
 | 3 | Sub Split | 0 – 100 % | 100 % |
+| 4 | Sub Root | −24 – +24 st | 0 st |
+| 4 | Sub 2 Root | −24 – +24 st | 0 st |
 
 ### Pump — effect
 

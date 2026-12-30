@@ -43,6 +43,7 @@ struct Settings
     float glideSeconds = 0.f;
     float ageDrop = 0.f;
     float subTrim = 0.5f;
+    float subRoot = 0.f;
 };
 
 class Engine
@@ -128,6 +129,7 @@ private:
     lab::dsp::Smoother velSens_;
     lab::dsp::Smoother ageDrop_;
     lab::dsp::Smoother subTrim_;
+    lab::dsp::Smoother subRoot_;
 
     float lfoPhase_ = 0.f;
     float chorusPhase_ = 0.f;
@@ -153,6 +155,8 @@ private:
     float lastVelSens_ = 1.f;
     float lastAgeDrop_ = 0.f;
     float lastSubTrim_ = 0.5f;
+    float lastSubRoot_ = 0.f;
+    float lastSubRootRatio_ = 1.f;
     float stealFadeCoef_ = 1.f;
     uint64_t blockSerialStart_ = 0;
 

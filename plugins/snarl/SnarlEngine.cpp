@@ -159,7 +159,7 @@ void Engine::prepare(double sampleRate)
     tables_ = &wavetables();
 
     for (lab::dsp::Smoother *smoother : {&morph_, &cutoffOctaves_, &resonance_, &drive_, &unison_, &sub_, &level_,
-                                         &lfoDepth_, &filterEg_, &glue_, &presence_, &chorus_})
+                                         &lfoDepth_, &filterEg_, &glue_, &presence_, &chorus_, &subRoot_})
         smoother->setTime(kSmoothingSeconds, controlRate_);
 
     glueState_.prepare(sampleRate_);
@@ -191,6 +191,9 @@ void Engine::reset()
     presence_.reset(lastPresence_);
     chorus_.reset(lastChorus_);
     lastPresenceGainDb_ = -100.f;
+    lastSubRoot_ = std::clamp(settings_.subRoot, -24.f, 24.f);
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
+    subRoot_.reset(lastSubRoot_);
     chorusPhase_ = 0.f;
     presenceL_.reset();
     presenceR_.reset();
@@ -371,6 +374,7 @@ void Engine::updateControl(bool snap)
     const float glueTarget = std::clamp(settings_.glue, 0.f, 1.f);
     const float presenceTarget = std::clamp(settings_.presence, 0.f, 1.f);
     const float chorusTarget = std::clamp(settings_.chorus, 0.f, 1.f);
+    const float subRootTarget = std::clamp(settings_.subRoot, -24.f, 24.f);
 
     if (snap) {
         morph_.reset(morphTarget);
@@ -385,6 +389,7 @@ void Engine::updateControl(bool snap)
         glue_.reset(glueTarget);
         presence_.reset(presenceTarget);
         chorus_.reset(chorusTarget);
+        subRoot_.reset(subRootTarget);
     }
 
     lastMorph_ = morph_.next(morphTarget);
@@ -399,6 +404,8 @@ void Engine::updateControl(bool snap)
     lastGlue_ = glue_.next(glueTarget);
     lastPresence_ = presence_.next(presenceTarget);
     lastChorus_ = chorus_.next(chorusTarget);
+    lastSubRoot_ = subRoot_.next(subRootTarget);
+    lastSubRatio_ = std::exp2(lastSubRoot_ / 12.f);
 
     lastWave_ = std::clamp(static_cast<int>(std::lround(settings_.wave)), 0, kNumBanks - 1);
     lastLfoRate_ = std::clamp(static_cast<int>(std::lround(settings_.lfoRate)), 0, kLfoRateCount - 1);
@@ -597,7 +604,7 @@ bool Engine::render(float *left, float *right, int frames)
                         filtered = lab::dsp::tanhPade(driven) * driveComp_;
                 }
 
-                voice.subPhase += voice.baseInc * 0.5f;
+                voice.subPhase += voice.baseInc * 0.5f * lastSubRatio_;
                 if (voice.subPhase >= 1.f)
                     voice.subPhase -= 1.f;
                 filtered += std::sin(kTwoPi * voice.subPhase) * lastSub_ * kSubGain;

@@ -107,6 +107,7 @@ public:
         settings.presence = static_cast<float>(plain(kPresence));
         settings.chorus = static_cast<float>(plain(kChorus));
         settings.chord = static_cast<float>(plain(kChord));
+        settings.subRoot = static_cast<float>(plain(kSubRoot));
         engine_.setSettings(settings);
 
         double tempo = 0.0;
@@ -179,6 +180,7 @@ private:
         setPlainValue(kPresence, s.presence);
         setPlainValue(kChorus, s.chorus);
         setPlainValue(kChord, s.chord);
+        setPlainValue(kSubRoot, s.subRoot);
         activePreset_ = index;
     }
 

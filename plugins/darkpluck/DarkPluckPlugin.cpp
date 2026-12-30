@@ -80,6 +80,7 @@ public:
         settings.width = static_cast<float>(plain(kWidth));
         settings.attackSeconds = static_cast<float>(plain(kAttack));
         settings.level = static_cast<float>(plain(kLevel));
+        settings.subRoot = static_cast<float>(plain(kSubRoot));
         engine_.setSettings(settings);
 
         float *left = data.outputs[0].channelBuffers32[0];
