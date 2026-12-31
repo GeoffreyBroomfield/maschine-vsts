@@ -9,6 +9,7 @@
 #include "DarkPluckEngine.h"
 #include "LowEndEngine.h"
 #include "SnarlEngine.h"
+#include "SnarlPlugin.h"
 #include "SnarlPresets.h"
 #include "SnarlRates.h"
 #include "SnarlWavetable.h"
@@ -26,12 +27,14 @@
 #include "vst/State.h"
 
 #include "pluginterfaces/base/fstrdefs.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "public.sdk/source/common/memorystream.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -85,6 +88,8 @@ void testParamTable()
     CHECK(format(time, 1.2) == "1.20 s");
     CHECK(format(gain, 0.5) == "-6.0 dB");
     CHECK(format(gain, 0.0) == "-inf dB");
+    CHECK(std::isfinite(vst::toNormalized(percent, std::numeric_limits<double>::quiet_NaN())));
+    CHECK(vst::toPlain(percent, std::numeric_limits<double>::quiet_NaN()) == 0.0);
 
     double v = 0;
     static const char *const choices[] = {"Close", "Drop 2", "Open"};
@@ -112,6 +117,12 @@ void testParamTable()
     CHECK(vst::parseValue(gain, "-inf dB", v) && v == 0.0);
     CHECK(vst::parseValue(percent, "35 %", v) && std::fabs(v - 0.35) < 1e-12);
     CHECK(!vst::parseValue(percent, "loud", v));
+
+    const vst::ParamSpec octaves = {STR16("O"), STR16("O"), STR16("oct"), Scale::Linear, Display::Number,
+                                    -2, 2, 0, nullptr, 0, 1.0};
+    CHECK(vst::toPlain(octaves, 0.3) == -1.0);
+    CHECK(vst::toNormalized(octaves, 0.6) == 0.75);
+    CHECK(std::fabs(vst::toNormalized(octaves, vst::toPlain(octaves, 0.3)) - 0.25) < 1e-12);
 }
 
 void testState()
@@ -280,6 +291,8 @@ void testAllpass()
     dsp::Allpass allpass;
     allpass.prepare(64);
     const float g = 0.5f;
+    CHECK(allpass.process(0.75f, g, 0) == 0.75f);
+    CHECK(allpass.process(0.75f, g, 0, 0, 0.5f) == 0.75f);
     double energy = 0;
     for (int i = 0; i < 4000; ++i) {
         const float y = allpass.process(i == 0 ? 1.f : 0.f, g, 50);
@@ -611,6 +624,15 @@ void testSnarl()
         CHECK(zeros);
     }
 
+    for (int bank = 0; bank < snarl::kNumBanks; ++bank) {
+        for (int frame = 0; frame < snarl::kNumFrames; ++frame) {
+            for (int mip = 0; mip < snarl::kNumMips; ++mip) {
+                const float *table = tables.table(bank, frame, mip);
+                CHECK(table[snarl::kTableSize] == table[0]);
+            }
+        }
+    }
+
     // Extremes: top of the keyboard, full resonance and drive, full LFO depth.
     snarl::Engine extreme;
     extreme.prepare(48000.0);
@@ -635,6 +657,14 @@ void testSnarl()
     hot.presence = 1.f;
     hot.chorus = 1.f;
     hot.chord = 3.f;
+    hot.waveSet = 1.f;
+    hot.filterType = 2.f;
+    hot.pitchEg = 24.f;
+    hot.pitchDecaySeconds = 0.05f;
+    hot.modDrive = 1.f;
+    hot.modPresence = 1.f;
+    hot.modUnison = 1.f;
+    hot.lfoPitch = 12.f;
     extreme.setSettings(hot);
     extreme.setTransport(174.f, true, 12.5, true);
     extreme.noteOn(96, 1, 1.f);
@@ -687,6 +717,14 @@ void testSnarl()
         CHECK(s.noiseWidth >= 0.f && s.noiseWidth <= 1.f);
         CHECK(s.oscOct >= -2.f && s.oscOct <= 2.f);
         CHECK(s.oscFine >= -100.f && s.oscFine <= 100.f);
+        CHECK(s.waveSet >= 0.f && s.waveSet <= 1.f);
+        CHECK(s.filterType >= 0.f && s.filterType <= 4.f);
+        CHECK(s.pitchEg >= -24.f && s.pitchEg <= 24.f);
+        CHECK(s.pitchDecaySeconds >= 0.001f && s.pitchDecaySeconds <= 2.f);
+        CHECK(s.modDrive >= 0.f && s.modDrive <= 1.f);
+        CHECK(s.modPresence >= 0.f && s.modPresence <= 1.f);
+        CHECK(s.modUnison >= 0.f && s.modUnison <= 1.f);
+        CHECK(s.lfoPitch >= 0.f && s.lfoPitch <= 12.f);
     }
 }
 
@@ -726,6 +764,12 @@ void testSnarlV2()
         wet.warpAmount = 0.65f;
         CHECK(render(wet) != plain);
     }
+    snarl::Settings mirror = base;
+    mirror.warp = 4.f;
+    mirror.warpAmount = 0.65f;
+    snarl::Settings peak = mirror;
+    peak.warp = 9.f;
+    CHECK(render(mirror) != render(peak));
 
     snarl::Settings sub = base;
     sub.wave = 0.f;
@@ -765,6 +809,424 @@ void testSnarlV2()
     snarl::Settings fine = base;
     fine.oscFine = 40.f;
     CHECK(render(fine) != plain);
+
+    snarl::Settings character = base;
+    character.waveSet = 1.f;
+    CHECK(render(character) != plain);
+    for (int filterType = 1; filterType <= 4; ++filterType) {
+        snarl::Settings shaped = base;
+        shaped.filterType = static_cast<float>(filterType);
+        CHECK(render(shaped) != plain);
+    }
+    snarl::Settings knock = base;
+    knock.pitchEg = 12.f;
+    knock.pitchDecaySeconds = 0.02f;
+    CHECK(render(knock) != plain);
+    for (int send = 0; send < 4; ++send) {
+        snarl::Settings moved = base;
+        moved.lfoDepth = 0.7f;
+        if (send == 0)
+            moved.modDrive = 0.6f;
+        else if (send == 1)
+            moved.modPresence = 0.6f;
+        else if (send == 2)
+            moved.modUnison = 0.6f;
+        else
+            moved.lfoPitch = 5.f;
+        snarl::Settings still = base;
+        still.lfoDepth = 0.7f;
+        CHECK(render(moved) != render(still));
+    }
+}
+
+float renderSnarlWindow(snarl::Engine &engine, int frames, bool &finite)
+{
+    std::vector<float> left(512, 0.f);
+    std::vector<float> right(512, 0.f);
+    float peak = 0.f;
+    finite = true;
+    for (int done = 0; done < frames;) {
+        const int count = std::min(frames - done, 512);
+        engine.render(left.data(), right.data(), count);
+        for (int i = 0; i < count; ++i) {
+            finite = finite && std::isfinite(left[i]) && std::isfinite(right[i]);
+            peak = std::max(peak, std::max(std::fabs(left[i]), std::fabs(right[i])));
+        }
+        done += count;
+    }
+    return peak;
+}
+
+bool renderSnarlUntilSleep(snarl::Engine &engine, int maxBlocks)
+{
+    std::vector<float> left(512, 0.f);
+    std::vector<float> right(512, 0.f);
+    for (int block = 0; block < maxBlocks; ++block)
+        if (engine.render(left.data(), right.data(), 512))
+            return true;
+    return false;
+}
+
+struct TestParamQueue final : Steinberg::Vst::IParamValueQueue
+{
+    Steinberg::Vst::ParamID id = 0;
+    Steinberg::Vst::ParamValue value = 0.0;
+
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void **obj) override
+    {
+        if (obj)
+            *obj = nullptr;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+    Steinberg::Vst::ParamID PLUGIN_API getParameterId() override { return id; }
+    Steinberg::int32 PLUGIN_API getPointCount() override { return 1; }
+    Steinberg::tresult PLUGIN_API getPoint(Steinberg::int32 index, Steinberg::int32 &offset,
+                                           Steinberg::Vst::ParamValue &out) override
+    {
+        if (index != 0)
+            return Steinberg::kInvalidArgument;
+        offset = 0;
+        out = value;
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API addPoint(Steinberg::int32, Steinberg::Vst::ParamValue,
+                                           Steinberg::int32 &) override
+    {
+        return Steinberg::kResultFalse;
+    }
+};
+
+struct TestParamChanges final : Steinberg::Vst::IParameterChanges
+{
+    TestParamQueue *queue = nullptr;
+
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void **obj) override
+    {
+        if (obj)
+            *obj = nullptr;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+    Steinberg::int32 PLUGIN_API getParameterCount() override { return queue ? 1 : 0; }
+    Steinberg::Vst::IParamValueQueue *PLUGIN_API getParameterData(Steinberg::int32 index) override
+    {
+        return index == 0 ? queue : nullptr;
+    }
+    Steinberg::Vst::IParamValueQueue *PLUGIN_API addParameterData(const Steinberg::Vst::ParamID &,
+                                                                   Steinberg::int32 &) override
+    {
+        return nullptr;
+    }
+};
+
+struct TestComponentHandler final : Steinberg::Vst::IComponentHandler
+{
+    int performCount = 0;
+
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void **obj) override
+    {
+        if (obj)
+            *obj = nullptr;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+    Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID,
+                                               Steinberg::Vst::ParamValue) override
+    {
+        ++performCount;
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API endEdit(Steinberg::Vst::ParamID) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32) override { return Steinberg::kResultOk; }
+};
+
+void testSnarlProcessPresetQueue()
+{
+    auto normOf = [](snarl::Param id, double plain) {
+        return vst::toNormalized(snarl::kParams[id], plain);
+    };
+    snarl::Plugin plugin;
+    CHECK(plugin.initialize(nullptr) == Steinberg::kResultOk);
+    TestComponentHandler handler;
+    plugin.setComponentHandler(&handler);
+
+    Steinberg::Vst::ProcessSetup setup{};
+    setup.processMode = Steinberg::Vst::kRealtime;
+    setup.symbolicSampleSize = Steinberg::Vst::kSample32;
+    setup.maxSamplesPerBlock = 512;
+    setup.sampleRate = 48000.0;
+    CHECK(plugin.setupProcessing(setup) == Steinberg::kResultOk);
+
+    std::vector<float> left(512, 0.f);
+    std::vector<float> right(512, 0.f);
+    float *channelPtrs[2] = {left.data(), right.data()};
+    Steinberg::Vst::AudioBusBuffers output{};
+    output.numChannels = 2;
+    output.channelBuffers32 = channelPtrs;
+    TestParamQueue queue;
+    TestParamChanges changes;
+    changes.queue = &queue;
+    Steinberg::Vst::ProcessData data{};
+    data.symbolicSampleSize = Steinberg::Vst::kSample32;
+    data.numSamples = 512;
+    data.numOutputs = 1;
+    data.outputs = &output;
+    data.inputParameterChanges = &changes;
+
+    queue.id = snarl::kPreset;
+    queue.value = normOf(snarl::kPreset, 1.0);
+    CHECK(plugin.process(data) == Steinberg::kResultOk);
+    CHECK(handler.performCount == 0);
+    CHECK(std::fabs(plugin.getParamNormalized(snarl::kMorph)
+                    - normOf(snarl::kMorph, snarl::kPresets[1].settings.morph))
+          < 1e-12);
+
+    // A non-finite queue value leaves the current value alone, and an out-of-range value is
+    // clamped before it reaches the DSP.
+    queue.id = snarl::kMorph;
+    queue.value = std::numeric_limits<double>::quiet_NaN();
+    CHECK(plugin.process(data) == Steinberg::kResultOk);
+    CHECK(std::fabs(plugin.getParamNormalized(snarl::kMorph)
+                    - normOf(snarl::kMorph, snarl::kPresets[1].settings.morph))
+          < 1e-12);
+    queue.id = snarl::kCutoff;
+    queue.value = 5.0;
+    CHECK(plugin.process(data) == Steinberg::kResultOk);
+    CHECK(std::fabs(plugin.getParamNormalized(snarl::kCutoff) - 1.0) < 1e-12);
+    CHECK(handler.performCount == 0);
+}
+
+void testSnarlPluginState()
+{
+    using Steinberg::MemoryStream;
+    using Steinberg::Vst::ParamID;
+    using Steinberg::Vst::ParamValue;
+
+    auto normOf = [](snarl::Param id, double plain) {
+        return vst::toNormalized(snarl::kParams[id], plain);
+    };
+
+    snarl::Plugin source;
+    CHECK(source.initialize(nullptr) == Steinberg::kResultOk);
+    CHECK(source.setParamNormalized(snarl::kPreset, normOf(snarl::kPreset, 1.0)) == Steinberg::kResultOk);
+    CHECK(std::fabs(source.getParamNormalized(snarl::kMorph)
+                    - normOf(snarl::kMorph, snarl::kPresets[1].settings.morph))
+          < 1e-12);
+
+    const double editedMorph = normOf(snarl::kMorph, 0.123);
+    CHECK(source.setParamNormalized(snarl::kMorph, editedMorph) == Steinberg::kResultOk);
+
+    MemoryStream stream;
+    CHECK(source.getState(&stream) == Steinberg::kResultOk);
+
+    snarl::Plugin restored;
+    CHECK(restored.initialize(nullptr) == Steinberg::kResultOk);
+    stream.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+    CHECK(restored.setState(&stream) == Steinberg::kResultOk);
+    for (int id = 0; id < snarl::kNumParams; ++id) {
+        const ParamValue expected = source.getParamNormalized(static_cast<ParamID>(id));
+        CHECK(std::fabs(restored.getParamNormalized(static_cast<ParamID>(id)) - expected) < 1e-12);
+    }
+    CHECK(std::fabs(restored.getParamNormalized(snarl::kMorph) - editedMorph) < 1e-12);
+
+    // The stored preset selector still names preset 1, but the saved edit must survive a
+    // repeated host notification of that same selector value.
+    CHECK(std::fabs(restored.getParamNormalized(snarl::kPreset) - normOf(snarl::kPreset, 1.0)) < 1e-12);
+    restored.setParamNormalized(snarl::kPreset, normOf(snarl::kPreset, 1.0));
+    CHECK(std::fabs(restored.getParamNormalized(snarl::kMorph) - editedMorph) < 1e-12);
+
+    restored.setParamNormalized(snarl::kPreset, normOf(snarl::kPreset, 2.0));
+    CHECK(std::fabs(restored.getParamNormalized(snarl::kMorph)
+                    - normOf(snarl::kMorph, snarl::kPresets[2].settings.morph))
+          < 1e-12);
+
+    CHECK(source.setParamNormalized(snarl::kCutoff, std::numeric_limits<double>::quiet_NaN())
+          == Steinberg::kResultFalse);
+    CHECK(source.setParamNormalized(snarl::kCutoff, 2.0) == Steinberg::kResultOk);
+    CHECK(std::fabs(source.getParamNormalized(snarl::kCutoff) - 1.0) < 1e-12);
+    CHECK(source.getParamNormalized(static_cast<ParamID>(snarl::kNumParams)) == 0.0);
+
+    // A v1 state has parameter IDs 0..22 only. Later IDs must load with their defaults.
+    std::array<double, 23> oldValues{};
+    oldValues.fill(0.25);
+    oldValues[snarl::kWave] = normOf(snarl::kWave, 2.0);
+    oldValues[snarl::kPreset] = normOf(snarl::kPreset, 3.0);
+    MemoryStream v1;
+    CHECK(vst::writeState(&v1, snarl::kStateMagic, 1,
+                          std::span<const double>(oldValues.data(), oldValues.size())));
+    snarl::Plugin migrated;
+    CHECK(migrated.initialize(nullptr) == Steinberg::kResultOk);
+    v1.seek(0, Steinberg::IBStream::kIBSeekSet, nullptr);
+    CHECK(migrated.setState(&v1) == Steinberg::kResultOk);
+    CHECK(std::fabs(migrated.getParamNormalized(snarl::kWave) - oldValues[snarl::kWave]) < 1e-12);
+    for (int id = snarl::kWarp; id <= snarl::kLfoPitch; ++id) {
+        const ParamID param = static_cast<ParamID>(id);
+        const double expected = vst::toNormalized(snarl::kParams[id], snarl::kParams[id].defaultPlain);
+        CHECK(std::fabs(migrated.getParamNormalized(param) - expected) < 1e-12);
+    }
+}
+
+void testSnarlVoices()
+{
+    snarl::Settings base;
+    base.attackSeconds = 0.001f;
+    base.decaySeconds = 0.1f;
+    base.sustain = 0.9f;
+    base.releaseSeconds = 0.02f;
+    base.cutoffHz = 12000.f;
+    base.sub = 0.f;
+
+    bool finite = true;
+    {
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        snarl::Settings chord = base;
+        chord.chord = 3.f; // Major: three voices for one note.
+        engine.setSettings(chord);
+        engine.noteOn(60, 1, 0.9f);
+        CHECK(renderSnarlWindow(engine, 512, finite) > 0.01f && finite);
+        engine.noteOff(60, 1);
+        CHECK(renderSnarlUntilSleep(engine, 200));
+    }
+    {
+        // Same noteId, overlapping different root pitch: one noteOff must not cut both.
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(base);
+        engine.noteOn(60, 1, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOn(64, 1, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOff(60, 1);
+        renderSnarlWindow(engine, 16000, finite);
+        const float remaining = renderSnarlWindow(engine, 2048, finite);
+        CHECK(finite && remaining > 0.01f);
+        engine.noteOff(64, 1);
+        CHECK(renderSnarlUntilSleep(engine, 200));
+    }
+    {
+        // Same pitch and noteId retriggered: noteOff releases the oldest event only.
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        engine.setSettings(base);
+        engine.noteOn(60, 1, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOn(60, 1, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOff(60, 1);
+        renderSnarlWindow(engine, 16000, finite);
+        const float remaining = renderSnarlWindow(engine, 2048, finite);
+        CHECK(finite && remaining > 0.01f);
+        engine.noteOff(60, 1);
+        CHECK(renderSnarlUntilSleep(engine, 200));
+    }
+    {
+        // Two four-note chords fill all eight voices; the third steals the oldest chord.
+        snarl::Engine engine;
+        engine.prepare(48000.0);
+        snarl::Settings chord = base;
+        chord.chord = 7.f; // Maj7: four voices.
+        engine.setSettings(chord);
+        engine.noteOn(60, 1, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOn(64, 2, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOn(67, 3, 0.9f);
+        renderSnarlWindow(engine, 256, finite);
+        engine.noteOff(60, 1);
+        engine.noteOff(64, 2);
+        renderSnarlWindow(engine, 16000, finite);
+        const float remaining = renderSnarlWindow(engine, 2048, finite);
+        CHECK(finite && remaining > 0.01f);
+        engine.noteOff(67, 3);
+        CHECK(renderSnarlUntilSleep(engine, 200));
+    }
+}
+
+void testSnarlEdgeCases()
+{
+    std::vector<float> left(4096, 0.f);
+    std::vector<float> right(4096, 0.f);
+    snarl::Engine engine;
+    CHECK(engine.render(left.data(), right.data(), 0));
+    CHECK(engine.render(nullptr, nullptr, 16));
+
+    engine.prepare(48000.0);
+    snarl::Settings settings;
+    settings.attackSeconds = 0.002f;
+    settings.releaseSeconds = 0.02f;
+    engine.setSettings(settings);
+    engine.noteOn(60, 1, 0.8f);
+    engine.render(left.data(), right.data(), 0);
+    std::fill(left.begin(), left.end(), 1.f);
+    std::fill(right.begin(), right.end(), 1.f);
+    engine.render(left.data(), right.data(), 1);
+    CHECK(std::isfinite(left[0]) && std::isfinite(right[0]));
+    engine.render(left.data(), right.data(), 4096);
+    bool finite = true;
+    for (int i = 0; i < 4096; ++i)
+        finite = finite && std::isfinite(left[i]) && std::isfinite(right[i]);
+    CHECK(finite);
+
+    engine.prepare(96000.0);
+    engine.noteOn(60, 1, 0.8f);
+    bool rateFinite = true;
+    renderSnarlWindow(engine, 2048, rateFinite);
+    CHECK(rateFinite);
+    engine.prepare(44100.0);
+    engine.noteOn(60, 1, 0.8f);
+    renderSnarlWindow(engine, 2048, rateFinite);
+    CHECK(rateFinite);
+
+    snarl::Engine bad;
+    bad.prepare(std::numeric_limits<double>::quiet_NaN());
+    snarl::Settings wild;
+    wild.wave = std::numeric_limits<float>::quiet_NaN();
+    wild.morph = std::numeric_limits<float>::infinity();
+    wild.cutoffHz = -500.f;
+    wild.resonance = 9.f;
+    wild.drive = -4.f;
+    wild.unison = std::numeric_limits<float>::infinity();
+    wild.sub = -2.f;
+    wild.level = 5.f;
+    wild.lfoRate = 100.f;
+    wild.lfoDepth = std::numeric_limits<float>::quiet_NaN();
+    wild.lfoShape = -10.f;
+    wild.filterEg = std::numeric_limits<float>::infinity();
+    wild.attackSeconds = -1.f;
+    wild.decaySeconds = std::numeric_limits<float>::quiet_NaN();
+    wild.sustain = std::numeric_limits<float>::infinity();
+    wild.releaseSeconds = 100.f;
+    wild.shape = 9.f;
+    wild.glue = -3.f;
+    wild.presence = std::numeric_limits<float>::infinity();
+    wild.chorus = 5.f;
+    wild.chord = 99.f;
+    wild.subRoot = 100.f;
+    wild.warp = -5.f;
+    wild.warpAmount = 7.f;
+    wild.subShape = std::numeric_limits<float>::infinity();
+    wild.noiseType = 20.f;
+    wild.noiseLevel = std::numeric_limits<float>::quiet_NaN();
+    wild.noisePitch = -5.f;
+    wild.noiseWidth = std::numeric_limits<float>::infinity();
+    wild.oscOct = 50.f;
+    wild.oscFine = -500.f;
+    bad.setSettings(wild);
+    bad.setTransport(std::numeric_limits<float>::quiet_NaN(), true,
+                     std::numeric_limits<double>::quiet_NaN(), true);
+    bad.noteOn(60, 1, std::numeric_limits<float>::quiet_NaN());
+    bad.noteOn(1000, 2, 0.8f);
+    bad.noteOn(-100, 3, 0.8f);
+    bool wildFinite = true;
+    renderSnarlWindow(bad, 4096, wildFinite);
+    CHECK(wildFinite);
+    bad.render(left.data(), right.data(), -5);
 }
 
 void testSubRootTuning()
@@ -917,6 +1379,10 @@ int main()
     testAfterglowVoiceSteal();
     testSnarl();
     testSnarlV2();
+    testSnarlProcessPresetQueue();
+    testSnarlPluginState();
+    testSnarlVoices();
+    testSnarlEdgeCases();
     testSubRootTuning();
     printf(failures ? "%d CHECK(s) failed\n" : "all tests passed\n", failures);
     return failures;

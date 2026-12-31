@@ -9,6 +9,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <span>
 
@@ -36,23 +37,47 @@ public:
                                                         Steinberg::Vst::String128 string) override;
     Steinberg::tresult PLUGIN_API getParamValueByString(Steinberg::Vst::ParamID id, Steinberg::Vst::TChar *string,
                                                         Steinberg::Vst::ParamValue &value) override;
+    Steinberg::tresult PLUGIN_API setParamNormalized(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) override;
+    Steinberg::Vst::ParamValue PLUGIN_API getParamNormalized(Steinberg::Vst::ParamID id) override;
     Steinberg::tresult PLUGIN_API setState(Steinberg::IBStream *state) override;
     Steinberg::tresult PLUGIN_API getState(Steinberg::IBStream *state) override;
 
 protected:
-    static constexpr size_t kMaxParams = 32;
+    static constexpr size_t kMaxParams = 64;
 
     /// The current value of a parameter in its unit, e.g. Hz or seconds. Safe on any thread.
-    double plain(Steinberg::Vst::ParamID id) const { return toPlain(params_[id], normalized(id)); }
-    double normalized(Steinberg::Vst::ParamID id) const { return values_[id].load(std::memory_order_relaxed); }
+    /// An id outside the table returns 0.
+    double plain(Steinberg::Vst::ParamID id) const
+    {
+        if (id >= params_.size())
+            return 0.0;
+        const double value = normalized(id);
+        return std::isfinite(value) ? toPlain(params_[id], value) : 0.0;
+    }
+
+    /// The current normalized value of a parameter. Safe on any thread. An id outside the table
+    /// returns 0.
+    double normalized(Steinberg::Vst::ParamID id) const
+    {
+        if (id >= params_.size())
+            return 0.0;
+        return values_[id].load(std::memory_order_relaxed);
+    }
 
     /// Takes the last point of each parameter's queue for this block. The plug-ins smooth their
-    /// parameters themselves, so the points inside a block are not applied one by one.
+    /// parameters themselves, so the points inside a block are not applied one by one. Empty
+    /// queues, non-finite points and out-of-range points are ignored or clamped respectively.
     void applyParameterChanges(Steinberg::Vst::IParameterChanges *changes);
 
     /// Sets a parameter from inside the plug-in (for example a preset load) and keeps the
-    /// controller's parameter object in step with the processor's stored value.
+    /// controller's parameter object in step with the processor's stored value. Must not be
+    /// called from the audio thread: performEdit() belongs to the controller thread.
     void setPlainValue(Steinberg::Vst::ParamID id, double plain);
+
+    /// Stores a parameter value for the processor only, without touching the controller or
+    /// calling performEdit(). Safe on the audio thread during process(). Non-finite values are
+    /// ignored and the plain value is clamped to the parameter range.
+    void setPlainValueRaw(Steinberg::Vst::ParamID id, double plain);
 
     /// Converts the values of a state that an older version of the plug-in wrote, in place.
     /// `values` holds the stored normalized values by parameter ID, and defaults where the state

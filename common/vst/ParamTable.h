@@ -44,6 +44,8 @@ struct ParamSpec
     // Display::Choice only: labelCount entries, indexed by the plain value.
     const char *const *labels = nullptr;
     size_t labelCount = 0;
+    // Optional plain-value step, for controls such as octave switches and cent trims.
+    double step = 0.0;
 };
 
 double toPlain(const ParamSpec &spec, double normalized);

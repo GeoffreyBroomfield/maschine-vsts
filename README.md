@@ -110,30 +110,35 @@ attack and a decaying tail.
 | Level | 0 – 1 gain, shown in dB | 0.78 |
 | Sub Root | −24 – +24 st | 0 st |
 
-### Snarl — instrument, 8 voices, four parameter pages
+### Snarl — instrument, 8 voices, five parameter pages
 
 A wavetable synth built for the two-display problem: a small bank of bold tables, one shape/motion page, one
-envelope page and a preset page. Seven banks — Basic, Pulse, Sync, Saw, Formant, Growl and Fold — each morph
-across eight frames with Morph. The tables are band-limited at 256 harmonics and shared across instances. Growl
-and Formant are the talking-bass end; Pulse, Sync, Saw and Fold cover electro stabs, leads and gritty basses;
-Basic is the plain shapes.
+envelope page, a preset/FX page and a character page. Seven bank choices — Basic, Pulse, Sync, Saw, Formant,
+Growl and Fold — each morph across eight frames with Morph. Wave Set selects the Classic tables or the more
+aggressive Character tables (harder sync, denser folds, wider formants and FM growl ratios). The tables are
+band-limited at 256 harmonics and shared across instances. Growl and Formant are the talking-bass end; Pulse,
+Sync, Saw and Fold cover electro stabs, leads and gritty basses; Basic is the plain shapes.
 
 Unison detunes three oscillators up to ±14 cents per voice and spreads polyphonic voices across the stereo field;
 Sub adds a sub oscillator an octave below the note after the filter, with Sub Shape choosing Sine, Tri, Square or
 Saw, and Sub Root offsets it by −24 to +24 semitones while it keeps tracking the played note (0 st is the original
 octave-down sub). A separate noise layer offers White, Pink, Brown, Blue or Crush noise with Level, Pitch
 (a 100 Hz–16 kHz low-pass) and stereo Width. Warp reshapes the wavetable phase with off, Sync, Bend+, Bend−,
-Mirror, Quantize, FM, AM, 4 Saw and Peak; Warp Amt sets the depth. Osc Oct and Osc Fine tune the main oscillator
+Mirror, Quantize, FM, AM, 4 Saw and Peak; Warp Amt sets the depth, Peak is a one-cycle phase emphasis distinct from
+Mirror, and AM stays unipolar so it does not invert the oscillator. Osc Oct and Osc Fine tune the main oscillator
 in octaves and cents without moving the sub. Drive saturates after the filter, so the bite stays when the cutoff is
 low. Shape picks the drive curve: Soft is the original tanh, Fold is a wavefolder for the growl/bark end, and Hard
-is a hard clip. Glue is a three-band OTT-style compressor (120 Hz and 2.5 kHz crossovers) that lifts quiet harmonics
-and tames peaks. Presence is a 2.4 kHz peaking EQ for the nasal bark band, and Chorus is a short stereo chorus for
-width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is fully bypassed at 14 kHz, so
-wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32, with triplets) and moves Morph
-and Cutoff together; LFO Shape chooses sine, triangle, saw or square. The ADSR drives the amplifier and, through
-Filter EG, the cutoff (±4 octaves). Chord maps a single note to Off, Octave, Fifth, Major, Minor, Sus2, Min7 or
-Maj7; the chord notes are real voices, so four-note chords use four of the eight voices. No delay or reverb: pair
-it with Rumble.
+is a hard clip; the gain compensation is matched across the three curves so high Drive keeps body instead of
+collapsing. Glue is a three-band OTT-style compressor (120 Hz and 2.5 kHz crossovers) that lifts quiet harmonics
+and tames peaks. Presence is a broad 2.4 kHz peaking EQ for the nasal bark band, and Chorus is a short stereo
+chorus for width. Cutoff runs from 80 Hz to 16 kHz; above 9 kHz the ladder blends out and is fully bypassed at
+14 kHz, so wide-open is actually open. The LFO is tempo-synced to the host (1/1 through 1/32, with triplets) and
+moves Morph and Cutoff together, adding a smaller movement to Warp Amt when Warp is on; LFO Shape chooses sine,
+triangle, saw or square. The ADSR drives the amplifier and, through Filter EG, the cutoff (±4 octaves). Chord maps
+a single note to Off, Octave, Fifth, Major, Minor, Sus2, Min7 or Maj7; the chord notes are real voices, so four-note
+chords use four of the eight voices. Page 5 adds Filter Type (LP 24, LP 12, BP 12, HP 12 and Notch), a per-note
+Pitch EG with its own decay, and extra LFO sends for Drive, Presence, Unison and pitch. No delay or reverb: pair it
+with Rumble.
 
 Page 3 holds the preset selector and the FX/chord controls: Init, Wub 1/8, Wub 1/16, Dub Scream, Optimus, Vowel
 Bass, Vowel Lead, Reese, Dirty Reese, Fold Bass, Bass House, Donk Bass, Acid Pulse, Saw Pluck, Sync Pluck, Super
@@ -186,6 +191,14 @@ chord.
 | 4 | Noise Width | 0 – 100 % | 0 % |
 | 4 | Osc Oct | −2 – +2 oct | 0 |
 | 4 | Osc Fine | −100 – +100 ct | 0 |
+| 5 | Wave Set | Classic, Character | Classic |
+| 5 | Filter Type | LP 24, LP 12, BP 12, HP 12, Notch | LP 24 |
+| 5 | Pitch EG | −24 – +24 st | 0 st |
+| 5 | Pitch Decay | 1 ms – 2 s | 40 ms |
+| 5 | Mod Drive | 0 – 100 % | 0 % |
+| 5 | Mod Presence | 0 – 100 % | 0 % |
+| 5 | Mod Unison | 0 – 100 % | 0 % |
+| 5 | LFO Pitch | 0 – 12 st | 0 st |
 
 ### LowEnd — instrument, one voice, four parameter pages
 
@@ -438,7 +451,10 @@ overlay. [panel/README.md](panel/README.md) has the details.
 - **Presets are Maschine's.** There is no program list in the plug-in. A saved project and a saved sound both
   carry the state above, so a sound saved from the unit's SAVE AS page (Shift and button 4 on the Control page)
   recalls every value, the four page 3 controls included. Snarl adds a Preset parameter on page 3 that loads one
-  of its 21 factory sounds into the normal parameters; it is the only plug-in here with a preset selector.
+  of its 45 factory presets into the normal parameters; it is the only plug-in here with a preset selector.
+  Selecting a preset in the host controller notifies the host of the new knob values; a preset change arriving
+  through the process queue updates the DSP values without calling `performEdit()` on the audio thread, and a
+  restored state keeps its stored edits even when the preset selector still names the factory sound.
 - **A sound keeps the parameter layout it was saved with.** Maschine takes a slot's parameter list from the
   project it lives in, so a LowEnd slot saved before the four page 3 controls existed shows its 20 parameters
   and leaves the new four hidden until the plug-in is removed and added again. Mode still offers Donk and Growl

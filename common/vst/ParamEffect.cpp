@@ -9,7 +9,9 @@
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 
 namespace lab::vst {
 
@@ -57,6 +59,22 @@ tresult PLUGIN_API ParamEffect::getParamValueByString(ParamID id, TChar *string,
     return parseValue(params_[id], text, value) ? kResultOk : kResultFalse;
 }
 
+tresult PLUGIN_API ParamEffect::setParamNormalized(ParamID id, ParamValue value)
+{
+    if (id >= params_.size() || !std::isfinite(value))
+        return kResultFalse;
+    const ParamValue clamped = std::clamp(value, 0.0, 1.0);
+    values_[id].store(clamped, std::memory_order_relaxed);
+    return SingleComponentEffect::setParamNormalized(id, clamped);
+}
+
+ParamValue PLUGIN_API ParamEffect::getParamNormalized(ParamID id)
+{
+    if (id >= params_.size())
+        return 0.0;
+    return normalized(id);
+}
+
 tresult PLUGIN_API ParamEffect::setState(IBStream *state)
 {
     // Read into a copy: a state that turns out to be unusable must leave the plug-in as it was.
@@ -96,13 +114,23 @@ void ParamEffect::applyParameterChanges(IParameterChanges *changes)
     const int32 count = changes->getParameterCount();
     for (int32 i = 0; i < count; ++i) {
         IParamValueQueue *queue = changes->getParameterData(i);
-        if (!queue || queue->getParameterId() >= params_.size())
+        if (!queue || queue->getParameterId() >= params_.size() || queue->getPointCount() <= 0)
             continue;
         int32 offset = 0;
         ParamValue value = 0.0;
-        if (queue->getPoint(queue->getPointCount() - 1, offset, value) == kResultOk)
-            values_[queue->getParameterId()].store(value, std::memory_order_relaxed);
+        if (queue->getPoint(queue->getPointCount() - 1, offset, value) != kResultOk || !std::isfinite(value))
+            continue;
+        values_[queue->getParameterId()].store(std::clamp(value, 0.0, 1.0), std::memory_order_relaxed);
     }
+}
+
+void ParamEffect::setPlainValueRaw(ParamID id, double plain)
+{
+    if (id >= params_.size())
+        return;
+    const double norm = toNormalized(params_[id], plain);
+    if (std::isfinite(norm))
+        values_[id].store(norm, std::memory_order_relaxed);
 }
 
 void ParamEffect::setPlainValue(ParamID id, double plain)
@@ -110,7 +138,8 @@ void ParamEffect::setPlainValue(ParamID id, double plain)
     if (id >= params_.size())
         return;
     const double norm = toNormalized(params_[id], plain);
-    values_[id].store(norm, std::memory_order_relaxed);
+    if (!std::isfinite(norm))
+        return;
     setParamNormalized(id, norm);
     performEdit(id, norm);
 }

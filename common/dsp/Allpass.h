@@ -25,17 +25,27 @@ public:
 
     void clear() { line_.clear(); }
 
-    /// Requires -1 < g < 1.
-    float process(float x, float g, size_t delaySamples) { return finish(x, g, line_.at(delaySamples - 1)); }
+    /// Requires -1 < g < 1. A delay of zero is treated as bypass, with no state change.
+    float process(float x, float g, size_t delaySamples)
+    {
+        if (delaySamples == 0)
+            return x;
+        return finish(x, g, line_.at(delaySamples - 1));
+    }
 
     /// For a change of the delay without a click: reads at both delays and takes the share `mixB`
     /// (0 to 1) from `delayB`. At a share between 0 and 1 the filter is not all-pass: it passes
-    /// some frequencies at a lower level, and none at a higher one.
+    /// some frequencies at a lower level, and none at a higher one. A zero delay is bypass, and
+    /// an interpolated pair with one zero delay fades between the delayed signal and the input.
     float process(float x, float g, size_t delayA, size_t delayB, float mixB)
     {
-        float delayed = line_.at(delayA - 1);
-        if (delayB != delayA)
-            delayed += mixB * (line_.at(delayB - 1) - delayed);
+        if (delayA == 0 && delayB == 0)
+            return x;
+        float delayed = delayA == 0 ? x : line_.at(delayA - 1);
+        if (delayB != delayA) {
+            const float other = delayB == 0 ? x : line_.at(delayB - 1);
+            delayed += mixB * (other - delayed);
+        }
         return finish(x, g, delayed);
     }
 

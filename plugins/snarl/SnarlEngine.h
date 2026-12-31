@@ -8,7 +8,9 @@
 #include "dsp/Smoother.h"
 #include "SnarlWavetable.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace snarl {
@@ -55,6 +57,16 @@ struct Settings
     float noiseWidth = 0.f;  // 0 mono, 1 stereo
     float oscOct = 0.f;      // octaves, -2..+2
     float oscFine = 0.f;     // cents, -100..+100
+
+    // Appended character controls: table set, filter model, transient pitch envelope and extra LFO sends.
+    float waveSet = 0.f;          // 0 Classic, 1 Character
+    float filterType = 0.f;       // 0 LP24, 1 LP12, 2 BP12, 3 HP12, 4 Notch
+    float pitchEg = 0.f;          // semitones, -24..+24
+    float pitchDecaySeconds = 0.04f;
+    float modDrive = 0.f;         // LFO -> Drive amount, 0..1
+    float modPresence = 0.f;      // LFO -> Presence amount, 0..1
+    float modUnison = 0.f;        // LFO -> Unison amount, 0..1
+    float lfoPitch = 0.f;         // LFO -> pitch depth, semitones
 };
 
 class Engine
@@ -69,15 +81,66 @@ public:
     bool render(float *left, float *right, int frames);
 
 private:
+    struct SvfCoefs
+    {
+        float g = 0.f;
+        float k = 1.f;
+        float a1 = 1.f;
+        float a2 = 0.f;
+        float a3 = 0.f;
+
+        static SvfCoefs make(float cutoffHz, float sampleRate, float resonance)
+        {
+            const float fc = std::clamp(cutoffHz, 20.f, 0.45f * sampleRate);
+            const float g = lab::dsp::tanPade(lab::dsp::kPi * fc / sampleRate);
+            const float q = 0.707f + std::clamp(resonance, 0.f, 1.f) * 11.3f;
+            SvfCoefs c;
+            c.g = g;
+            c.k = 1.f / q;
+            c.a1 = 1.f / (1.f + g * (g + c.k));
+            c.a2 = g * c.a1;
+            c.a3 = g * c.a2;
+            return c;
+        }
+    };
+
+    struct SvfFilter
+    {
+        float ic1 = 0.f;
+        float ic2 = 0.f;
+
+        void reset()
+        {
+            ic1 = ic2 = 0.f;
+        }
+        float process(float x, const SvfCoefs &c, int mode)
+        {
+            const float v3 = x - ic2;
+            const float v1 = c.a1 * ic1 + c.a2 * v3;
+            const float v2 = ic2 + c.a2 * ic1 + c.a3 * v3;
+            ic1 = 2.f * v1 - ic1;
+            ic2 = 2.f * v2 - ic2;
+            switch (mode) {
+            case 1: return v2;
+            case 2: return v1 * c.k;
+            case 3: return x - c.k * v1 - v2;
+            case 4: return x - c.k * v1;
+            default: return v2;
+            }
+        }
+    };
+
     struct Voice
     {
         bool held = false;
         int pitch = -1;
         int rootPitch = -1;
         int noteId = -1;
+        uint64_t owner = 0;
         uint64_t serial = 0;
         float velocity = 0.f;
         float baseInc = 0.f;
+        float pitchEnv = 0.f;
         float inc[kNumUnison] = {};
         float phase[kNumUnison] = {};
         float subPhase = 0.f;
@@ -98,6 +161,9 @@ private:
         lab::dsp::Adsr filterEnv;
         lab::dsp::LadderFilter<float> filter;
         lab::dsp::LadderCoefs ladder;
+        SvfFilter svf;
+        SvfCoefs svfCoefs;
+        float filterMakeup = 1.f;
 
         bool active() const { return !env.idle(); }
     };
@@ -127,7 +193,7 @@ private:
     void updateControl(bool snap);
     float noiseSample(Voice &voice, int channel, int type, float coef);
     int chooseVoice();
-    void startVoice(int slot, int pitch, int noteId, float velocity, uint64_t serial);
+    void startVoice(int slot, int pitch, int rootPitch, int noteId, uint64_t owner, float velocity, uint64_t serial);
     void applyGlue(float &left, float &right);
     void applyChorus(float &left, float &right);
 
@@ -135,7 +201,10 @@ private:
     int idleFrames_ = 0;
     int tailFrames_ = 0;
     bool sleeping_ = true;
+    bool transportValid_ = false;
     uint64_t serial_ = 0;
+    uint64_t eventSerial_ = 0;
+    uint32_t noiseCrushPeriod_ = 32;
     float sampleRate_ = 48000.f;
     float controlRate_ = 3000.f;
     float tempo_ = 120.f;
@@ -160,6 +229,11 @@ private:
     lab::dsp::Smoother warpAmount_;
     lab::dsp::Smoother noise_;
     lab::dsp::Smoother noiseWidth_;
+    lab::dsp::Smoother voiceNorm_;
+    lab::dsp::Smoother modDrive_;
+    lab::dsp::Smoother modPresence_;
+    lab::dsp::Smoother modUnison_;
+    lab::dsp::Smoother lfoPitch_;
 
     Biquad presenceL_;
     Biquad presenceR_;
@@ -167,8 +241,15 @@ private:
     lab::dsp::DelayLine chorusDelayL_;
     lab::dsp::DelayLine chorusDelayR_;
     float chorusPhase_ = 0.f;
+    float chorusSin_ = 0.f;
+    float chorusCos_ = 1.f;
+    float chorusSinStep_ = 0.f;
+    float chorusCosStep_ = 1.f;
+    uint32_t chorusReseed_ = 0;
 
     int lastWave_ = 3;
+    int lastBank_ = 3;
+    int lastFilterType_ = 0;
     int lastLfoRate_ = 3;
     int lastLfoShape_ = 0;
     float lfoPhase_ = 0.f;
@@ -190,6 +271,7 @@ private:
     float lastSubRatio_ = 1.f;
     float lastWarp_ = 0.f;
     float lastWarpAmount_ = 0.f;
+    float lastWarpModAmount_ = 0.f;
     float lastWarpFactor_ = 1.f;
     float lastSubShape_ = 0.f;
     float lastNoiseType_ = 0.f;
@@ -202,6 +284,15 @@ private:
     float lastCutoffModOctaves_ = 11.77f;
     float lastSideGain_ = 0.f;
     float lastOscNorm_ = 1.f;
+    float lastVoiceNorm_ = 1.f;
+    float lastPresenceMod_ = 0.f;
+    float lastUnisonMod_ = 0.f;
+    float lastModDrive_ = 0.f;
+    float lastModPresence_ = 0.f;
+    float lastModUnison_ = 0.f;
+    float lastLfoPitch_ = 0.f;
+    float lastPitchEg_ = 0.f;
+    float pitchEnvCoef_ = 0.f;
     float driveGain_ = 1.f;
     float driveComp_ = 1.f;
     bool driveActive_ = false;

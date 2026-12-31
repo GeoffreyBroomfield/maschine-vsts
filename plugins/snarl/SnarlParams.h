@@ -46,6 +46,15 @@ enum Param : Steinberg::Vst::ParamID {
     kNoiseWidth,
     kOscOct,
     kOscFine,
+    // Page 5: character controls
+    kWaveSet,
+    kFilterType,
+    kPitchEg,
+    kPitchDecay,
+    kModDrive,
+    kModPresence,
+    kModUnison,
+    kLfoPitch,
     kNumParams
 };
 
@@ -72,6 +81,10 @@ inline const char *const kSubShapeLabels[] = {"Sine", "Tri", "Square", "Saw"};
 inline constexpr int kSubShapeCount = 4;
 inline const char *const kNoiseTypeLabels[] = {"White", "Pink", "Brown", "Blue", "Crush"};
 inline constexpr int kNoiseTypeCount = 5;
+inline const char *const kWaveSetLabels[] = {"Classic", "Character"};
+inline constexpr int kWaveSetCount = 2;
+inline const char *const kFilterTypeLabels[] = {"LP 24", "LP 12", "BP 12", "HP 12", "Notch"};
+inline constexpr int kFilterTypeCount = 5;
 
 inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Wave"), STR16("Wave"), STR16(""), Scale::Linear, Display::Choice, 0.0,
@@ -113,8 +126,23 @@ inline const std::array<lab::vst::ParamSpec, kNumParams> kParams = {{
     {STR16("Noise Level"), STR16("Noise Lvl"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
     {STR16("Noise Pitch"), STR16("Noise Pitch"), STR16(""), Scale::Exponential, Display::Frequency, 100.0, 16000.0, 16000.0},
     {STR16("Noise Width"), STR16("Noise Width"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
-    {STR16("Osc Oct"), STR16("Osc Oct"), STR16("oct"), Scale::Linear, Display::Number, -2.0, 2.0, 0.0},
-    {STR16("Osc Fine"), STR16("Osc Fine"), STR16("ct"), Scale::Linear, Display::Number, -100.0, 100.0, 0.0},
+    {STR16("Osc Oct"), STR16("Osc Oct"), STR16("oct"), Scale::Linear, Display::Number, -2.0, 2.0, 0.0,
+     nullptr, 0, 1.0},
+    {STR16("Osc Fine"), STR16("Osc Fine"), STR16("ct"), Scale::Linear, Display::Number, -100.0, 100.0, 0.0,
+     nullptr, 0, 1.0},
+    // Page 5: character controls
+    {STR16("Wave Set"), STR16("Wave Set"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kWaveSetCount - 1), 0.0, kWaveSetLabels, kWaveSetCount},
+    {STR16("Filter Type"), STR16("Filter"), STR16(""), Scale::Linear, Display::Choice, 0.0,
+     static_cast<double>(kFilterTypeCount - 1), 0.0, kFilterTypeLabels, kFilterTypeCount},
+    {STR16("Pitch EG"), STR16("Pitch EG"), STR16("st"), Scale::Linear, Display::Number, -24.0, 24.0, 0.0,
+     nullptr, 0, 1.0},
+    {STR16("Pitch Decay"), STR16("Pitch Dcy"), STR16(""), Scale::Exponential, Display::Time, 0.001, 2.0, 0.04},
+    {STR16("Mod Drive"), STR16("Mod Drive"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Mod Presence"), STR16("Mod Pres"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("Mod Unison"), STR16("Mod Uni"), STR16("%"), Scale::Linear, Display::Percent, 0.0, 1.0, 0.0},
+    {STR16("LFO Pitch"), STR16("LFO Pitch"), STR16("st"), Scale::Linear, Display::Number, 0.0, 12.0, 0.0,
+     nullptr, 0, 1.0},
 }};
 
 } // namespace snarl

@@ -11,20 +11,36 @@
 
 namespace lab::vst {
 
+namespace {
+
+double quantizePlain(const ParamSpec &spec, double plain)
+{
+    double p = std::clamp(plain, spec.min, spec.max);
+    if (spec.step > 0.0) {
+        p = spec.min + std::round((p - spec.min) / spec.step) * spec.step;
+        p = std::clamp(p, spec.min, spec.max);
+    }
+    return p;
+}
+
+} // namespace
+
 double toPlain(const ParamSpec &spec, double normalized)
 {
-    const double v = std::clamp(normalized, 0.0, 1.0);
+    const double v = std::isfinite(normalized) ? std::clamp(normalized, 0.0, 1.0) : 0.0;
+    double plain = 0.0;
     switch (spec.scale) {
-    case Scale::Exponential: return spec.min * std::pow(spec.max / spec.min, v);
-    case Scale::Squared: return spec.min + v * v * (spec.max - spec.min);
-    case Scale::Linear: break;
+    case Scale::Exponential: plain = spec.min * std::pow(spec.max / spec.min, v); break;
+    case Scale::Squared: plain = spec.min + v * v * (spec.max - spec.min); break;
+    case Scale::Linear: plain = spec.min + v * (spec.max - spec.min); break;
     }
-    return spec.min + v * (spec.max - spec.min);
+    return quantizePlain(spec, plain);
 }
 
 double toNormalized(const ParamSpec &spec, double plain)
 {
-    const double p = std::clamp(plain, spec.min, spec.max);
+    const double raw = std::isfinite(plain) ? plain : spec.defaultPlain;
+    const double p = quantizePlain(spec, raw);
     switch (spec.scale) {
     case Scale::Exponential: return std::log(p / spec.min) / std::log(spec.max / spec.min);
     case Scale::Squared: return std::sqrt((p - spec.min) / (spec.max - spec.min));

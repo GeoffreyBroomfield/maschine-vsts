@@ -6,6 +6,7 @@
 namespace snarl {
 
 inline constexpr int kNumBanks = 7;
+inline constexpr int kNumTableBanks = kNumBanks * 2;
 inline constexpr int kNumFrames = 8;
 inline constexpr int kNumMips = 9;
 inline constexpr int kTableSize = 2048;
@@ -21,7 +22,7 @@ public:
     const float *table(int bank, int frame, int mip) const;
 
 private:
-    std::array<float, kNumBanks * kNumFrames * kNumMips * (kTableSize + 1)> data_{};
+    std::array<float, kNumTableBanks * kNumFrames * kNumMips * (kTableSize + 1)> data_{};
 };
 
 // Built once per process and shared by every instance: the tables do not depend on the sample rate.

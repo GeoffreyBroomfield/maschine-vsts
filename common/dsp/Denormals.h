@@ -28,6 +28,8 @@ public:
 private:
     unsigned saved_;
 #else
+    // No SSE on this target (for example a non-x86 build): the constructor is a no-op and
+    // denormal spikes after a note are not suppressed by this guard.
     ScopedFlushDenormals() {}
 #endif
     ScopedFlushDenormals(const ScopedFlushDenormals &) = delete;

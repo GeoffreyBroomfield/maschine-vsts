@@ -81,6 +81,8 @@ void lockLibraryContaining(const void *anchor)
                 selected = !executable && !writable && offset != 0;
             if (!selected)
                 continue;
+            // Best-effort: RLIMIT_MEMLOCK or a locked-down host can refuse the lock, and the
+            // mapping stays usable either way.
             ::mlock(reinterpret_cast<const void *>(start), static_cast<size_t>(end - start));
         }
     };
@@ -116,6 +118,7 @@ bool lockInstance(const void *object, size_t size)
     const uintptr_t end =
         (reinterpret_cast<uintptr_t>(object) + size + static_cast<uintptr_t>(page) - 1) &
         ~(static_cast<uintptr_t>(page) - 1);
+    // Best-effort under RLIMIT_MEMLOCK; false means the host did not grant the lock.
     return ::mlock(reinterpret_cast<const void *>(base), static_cast<size_t>(end - base)) == 0;
 #else
     (void)object;
